@@ -1,0 +1,1699 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Thessalia Cartography – Interactive Map</title>
+<meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no" />
+
+<!-- ============================================================
+     ΕΞΩΤΕΡΙΚΕΣ ΒΙΒΛΙΟΘΗΚΕΣ - MAPLIBRE GL
+     ============================================================
+     Το MapLibre GL είναι βιβλιοθήκη ανοικτού κώδικα για την υλοποίηση διαδραστικών χαρτών
+     Απαιτούνται τόσο το αρχείο CSS (για τη μορφοποίηση) όσο και το αρχείο JavaScript (για τη λειτουργικότητα)
+     ============================================================ -->
+
+<!--
+Αρχείο CSS της MapLibre GL
+- Παρέχει την οπτική διαμόρφωση του χάρτη
+- Μορφοποιεί τα στοιχεία ελέγχου του χάρτη (κουμπιά εστίασης, αναφορά πηγών, γραφική κλίμακα)
+- Εξασφαλίζει την ορθή διάταξη και εμφάνιση του καμβά του χάρτη
+-->
+<link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+
+<!--
+Αρχείο JavaScript του MapLibre GL
+- Κεντρική βιβλιοθήκη του MapLibre για διαδικτυακές χαρτογραφικές εφαρμογές
+- Πραγματοποιεί την απόδοση (rendering) του χάρτη μέσω WebGL
+- Επιτρέπει την αλληλεπίδραση (εστίαση, μετατόπιση, περιστροφή)
+- Υποστηρίζει τη μεταφόρτωση θεματικών επιπέδων, δεδομένων GeoJSON και συμβάντων χρήστη
+-->
+<script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+
+<!-- ============================================================
+     ΕΝΟΤΗΤΑ ΜΟΡΦΟΠΟΙΗΣΗΣ (CSS)
+     ============================================================
+     Η παρούσα ενότητα <style> περιλαμβάνει όλους τους κανόνες μορφοποίησης και διαμόρφωσης μιας διαδικτυακής εφαρμογής αναφορικά με:
+     - Τη διάταξη της περιοχής σχεδίασης (container), π.χ. του χάρτη
+     - Το πλαίσιο ελέγχου των δεδομένων/θεματικών επιπέδων (αριστερή πλευρά)
+     - Το υπόμνημα (επάνω δεξιά)
+     - Τα κουμπιά, τα ρυθμιστικά (sliders) και λοιπά στοιχεία της διεπαφής χρήστη
+     
+     Κατά κανόνα δεν απαιτείται τροποποίηση του CSS, εκτός εάν επιθυμείτε
+     να τροποιήσετε την εμφάνιση της ίδιας της διεπαφής
+     ============================================================ -->
+<style>
+  body { margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
+  #map { position: absolute; top: 0; bottom: 0; width: 100%; }
+
+  #styleSelector {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    z-index: 6;
+    background: white;
+    padding: 6px;
+    border-radius: 4px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+  }
+
+  #controls {
+    position: absolute;
+    top: 60px;
+    left: 10px;
+    z-index: 6;
+    background: white;
+    padding: 10px;
+    font-size: 13px;
+    border-radius: 6px;
+    width: 300px;
+    max-height: 80vh;
+    overflow-y: auto;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+  }
+  .layer-controls { margin-top:6px; padding:8px; background:#fafafa; border-radius:4px; display:none; }
+  .layer-controls label { display:block; font-size:12px; margin-top:6px; }
+  .layer-controls input[type="range"], .layer-controls select { width:100%; margin-top:4px; }
+
+  #legend {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 6;
+    background: white;
+    padding: 18px;
+    font-size: 13px;
+    border-radius: 6px;
+    max-width: 360px; /* 🗺️ Εδώ ορίζεται το μέγιστο πλάτος του πλαισίου υπομνήματος */
+    max-height: 85vh; /* 🗺️ Εδώ ορίζεται το μέγιστο ύψος του πλαισίου υπομνήματος */
+    box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+    display: none;
+    resize: both;
+    overflow: auto;
+    min-width: 200px; /* 🗺️ Εδώ ορίζεται το ελάχιστο πλάτος του πλαισίου υπομνήματος */
+    min-height: 100px; /* 🗺️ Εδώ ορίζεται το ελάχιστο ύψος του πλαισίου υπομνήματος */
+  }
+  
+  /* 🌍 🗺️ ΤΡΟΠΟΠΟΙΗΣΗ ΜΟΡΦΟΠΟΙΗΣΗΣ ΚΕΦΑΛΙΔΑΣ: Εδώ ορίζονται τα μεγέθη και οι αποχρώσεις γραμματοσειράς του τίτλου, του υπότιτλου και των στοιχείων συντάκτη */
+  .legend-header {
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #333;
+  }
+  .legend-map-title {
+    font-size: 15px; /* 🌍 Μέγεθος γραμματοσειράς του κύριου τίτλου */
+    font-weight: 700;
+    color: #000; /* 🗺️ Απόχρωση τίτλου (δεκαεξαδικός κωδικός HEX, shorthand HEX) */
+    margin-bottom: 10px;
+    line-height: 1.4;
+    text-align: center;
+  }
+  .legend-subtitle {
+    font-size: 11px; /* 🗺️ Μέγεθος γραμματοσειράς του υπότιτλου */
+    font-style: italic;
+    color: #333; /* 🗺️ Απόχρωση του υπότιτλου */
+    margin-bottom: 10px;
+    line-height: 1.3;
+    text-align: center;
+  }
+  .legend-author {
+    font-size: 10px; /* 🌍 Μέγεθος γραμματοσειράς των στοιχείων συντάκτη */
+    color: #555; /* 🗺️ Απόχρωση κειμένου των στοιχείων συντάκτη */
+    line-height: 1.4;
+    text-align: left;
+  }
+  .legend-author strong {
+    font-weight: 700;
+  }
+  
+  .legend-row { display:flex; align-items:center; margin-bottom:8px; }
+  .legend-color { width:20px; height:20px; margin-right:8px; border-radius:3px; flex:none; }
+  .legend-line { width:40px; height:14px; margin-right:8px; flex:none; }
+  .legend-title { font-weight:700; margin-bottom:8px; display:block; }
+  .control-value { font-weight:700; margin-left:6px; color:#333; }
+  hr { border: none; border-top: 1px solid #eee; margin:8px 0; }
+</style>
+<!-- ============================================================
+     ΤΕΛΟΣ ΕΝΟΤΗΤΑΣ ΜΟΡΦΟΠΟΙΗΣΗΣ (CSS)
+     ============================================================ -->
+</head>
+<body>
+
+<!-- ============================================================
+     ΕΝΟΤΗΤΑ ΔΟΜΗΣ HTML - ΣΤΟΙΧΕΙΑ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ
+     ============================================================
+     Η παρούσα ενότητα ορίζει την οπτική διεπαφή με την οποία αλληλεπιδρά ο χρήστης:
+     - Επιλογέας υποβάθρου/basemap (Light/Dark)
+     - Πλαίσια επιλογής και στοιχεία ελέγχου επιπέδων (αριστερό πλαίσιο)
+     - Υπόμνημα (δεξιό πλαίσιο, δυναμική ενημέρωση μέσω JavaScript)
+     - Περιοχή σχεδίασης του χάρτη (καταλαμβάνει ολόκληρο το φόντο)
+     ============================================================ -->
+
+<!-- ΕΠΙΛΟΓΕΑΣ ΥΠΟΒΑΘΡΟΥ (επάνω αριστερή γωνία) -->
+<!-- 🌍 Κατά την αλλαγή υποβάθρου (σύνδεσμος URL) τροποποιήστε αντίστοιχα και την ονομασία του (π.χ. Light, Dark) μεταξύ των >...< -->
+<!-- Επιτρέπει την εναλλαγή μεταξύ φωτεινού (Light) και σκοτεινού (Dark) υποβάθρου -->
+<div id="styleSelector">
+  <select id="basemapSelect">
+    <option value="https://basemaps.cartocdn.com/gl/positron-gl-style/style.json">Light</option>
+    <option value="https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json" selected>Dark</option>
+  </select>
+</div>
+
+<!-- 🗺️ Πρόσθετα υπόβαθρα εισάγονται ως εξής:
+<option value="URL_TO_BASEMAP_STYLE">Ονομασία υποβάθρου</option>
+Παραδείγματα:
+- OpenStreetMap: https://tiles.openfreemap.org/styles/liberty
+-->
+
+<!-- Πλαίσιο ελέγχου επιπέδων (αριστερή πλευρά στην οθόνη) -->
+<!-- 🌍 Οι ονομασίες των επιπέδων που εμφανίζονται στον χρήστη τροποποιούνται μέσω του κειμένου εντός των ετικετών <strong> παρακάτω -->
+<div id="controls">
+  <strong>Layers</strong><br><br>
+
+  <!-- Επίπεδο 1 -->
+  <!-- 🗺️ Αντικαταστήστε το «Population Density (Choropleth Map)» με την ονομασία επιπέδου της επιλογής σας (γραμμή 174) -->
+  <input type="checkbox" id="popdensToggle"> <strong>Population Density (Choropleth Map)</strong><br>
+  <div class="layer-controls" id="popdensControls">
+    <label>Classification method:
+      <select id="classificationMethod">
+        <option value="equal" selected>Equal interval (default)</option>
+        <option value="quantile">Quantiles</option>
+        <option value="natural">Natural breaks (Jenks)</option>
+        <option value="custom">Custom intervals</option>
+      </select>
+    </label>
+    <label id="numClassesLabel">Number of classes:
+      <select id="numClasses">
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5" selected>5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+      </select>
+    </label>
+    <label>Opacity: <span id="popdensOpacityLabel" class="control-value">60%</span>
+      <input type="range" id="popdensOpacity" min="0" max="100" value="60">
+    </label>
+  </div>
+  <hr>
+
+  <!-- Επίπεδο 2 -->
+  <!-- 🗺️ Αντικαταστήστε το «Population Density (Dasymmetric Map)» με την ονομασία επιπέδου της επιλογής σας (γραμμή 201) -->
+  <input type="checkbox" id="denscoverToggle"> <strong>Population Density (Dasymmetric Map)</strong><br>
+  <div class="layer-controls" id="denscoverControls">
+    <label>Classification method:
+      <select id="denscoverClassificationMethod">
+        <option value="equal" selected>Equal interval (default)</option>
+        <option value="quantile">Quantiles</option>
+        <option value="natural">Natural breaks (Jenks)</option>
+        <option value="custom">Custom intervals</option>
+      </select>
+    </label>
+    <label id="denscoverNumClassesLabel">Number of classes:
+      <select id="denscoverNumClasses">
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5" selected>5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+      </select>
+    </label>
+    <label>Opacity: <span id="denscoverOpacityLabel" class="control-value">60%</span>
+      <input type="range" id="denscoverOpacity" min="0" max="100" value="60">
+    </label>
+  </div>
+  <hr>
+
+  <!-- Επίπεδο 3 -->
+  <!-- 🗺️ Αντικαταστήστε το «Population (Proportional symbols)» με την ονομασία επιπέδου της επιλογής σας (γραμμή 228) -->
+  <input type="checkbox" id="poipopToggle"> <strong>Population (Proportional symbols)</strong><br>
+  <div class="layer-controls" id="poipopControls">
+    <label>Maximum circle radius (px): <span id="maxRadiusLabel" class="control-value">100</span>
+      <input type="range" id="maxRadius" min="20" max="200" value="100">
+    </label>
+    <label>Opacity (circles): <span id="poipopOpacityLabel" class="control-value">25%</span>
+      <input type="range" id="poipopOpacity" min="0" max="100" value="25">
+    </label>
+    <small style="display:block;margin-top:6px;color:#555">
+      <strong>Note:</strong> Flannery scaling is used for perceptual equality.
+    </small>
+  </div>
+  <hr>
+
+  <!-- Επίπεδο 4 -->
+  <!-- 🌍 Αντικαταστήστε το «Population potential (Isopleths map)» με την ονομασία επιπέδου της επιλογής σας (γραμμή 244) -->
+  <input type="checkbox" id="contoursToggle"> <strong>Population potential (Isopleths map)</strong><br>
+  <div class="layer-controls" id="contoursControls">
+    <label>Opacity (contours): <span id="contoursOpacityLabel" class="control-value">80%</span>
+      <input type="range" id="contoursOpacity" min="0" max="100" value="80">
+    </label>
+  </div>
+  <hr>
+
+  <!-- Επίπεδο 5 -->
+  <!-- 🌍 Αντικαταστήστε το «Population (Dot map)» με την ονομασία επιπέδου της επιλογής σας (γραμμή 254) -->
+  <input type="checkbox" id="dotsToggle"> <strong>Population (Dot map)</strong><br>
+  <div class="layer-controls" id="dotsControls">
+    <label>Dot size (px): <span id="dotSizeLabel" class="control-value">1.9</span>
+      <input type="range" id="dotSize" min="0.5" max="6" step="0.1" value="1.9">
+    </label>
+    <label>Opacity (dots): <span id="dotsOpacityLabel" class="control-value">100%</span>
+      <input type="range" id="dotsOpacity" min="0" max="100" value="100">
+    </label>
+  </div>
+  <hr>
+
+  <!-- Επίπεδο 6 -->
+  <!-- 🌍 Αντικαταστήστε το «Municipal boundaries» με την ονομασία επιπέδου της επιλογής σας (γραμμή 267) -->
+  <input type="checkbox" id="boundariesToggle"> <strong>Municipal boundaries</strong><br>
+  <div class="layer-controls" id="boundariesControls">
+    <label>Opacity (boundaries): <span id="boundariesOpacityLabel" class="control-value">100%</span>
+      <input type="range" id="boundariesOpacity" min="0" max="100" value="100">
+    </label>
+  </div>
+  <hr>
+
+  <!-- Σημειώσεις/επεξηγήσεις για τα δεδομένα -->
+  <!-- Εδώ μπορεί να τροποποιηθεί η επεξήγηση στο κάτω μέρος του πλαισίου επιπέδων (γραμμές 279–280) -->
+  <div style="font-size:12px;color:#555">
+    <strong>Data notes</strong><br>
+    - All GeoJSONs expected in <code>data/</code> folder<br>
+    - Fields: <code>POPDENS</code>, <code>DENS_COVER</code>, <code>POPMUN</code>, <code>ID</code>
+  </div>
+</div>
+
+<!-- Πλαίσιο υπομνήματος (δεξιά πλευρά, δυναμική συμπλήρωση μέσω JavaScript) -->
+<div id="legend"></div>
+
+<!-- Πλαίσιο σχεδίασης του χάρτη (καταλαμβάνει ολόκληρο το φόντο) -->
+<div id="map"></div>
+
+<!-- ============================================================
+     ΤΕΛΟΣ ΕΝΟΤΗΤΑΣ ΔΟΜΗΣ HTML
+     ============================================================ -->
+
+<!-- ============================================================
+     ΕΝΟΤΗΤΑ JAVASCRIPT - ΥΛΟΠΟΙΗΣΗ ΤΗΣ ΔΙΑΔΙΚΤΥΑΚΗΣ ΕΦΑΡΜΟΓΗΣ
+     ============================================================
+     Ο κώδικας μεταξύ των ετικετών <script> και </script> είναι κώδικας της JavaScript.
+     
+     Η ενότητα διαρθρώνεται στα ακόλουθα τμήματα:
+     1. ΑΡΧΙΚΟΠΟΙΗΣΗ ΧΑΡΤΗ - Δημιουργία του αντικειμένου χάρτη
+     2. ΜΕΤΑΦΟΡΤΩΣΗ ΔΕΔΟΜΕΝΩΝ - Ορισμός της θέσης των αρχείων δεδομένων
+     3. ΕΠΙΛΟΓΗ ΧΡΩΜΑΤΙΚΩΝ ΣΥΝΔΥΑΣΜΩΝ - Ορισμός των αποχρώσεων και των εντάσεων ανάλογα με τη θεματική απεικόνιση
+     4. ΣΥΝΑΡΤΗΣΕΙΣ ΤΑΞΙΝΟΜΗΣΗΣ - Υπολογισμός των ορίων κλάσεων για τον χωροπληθή και τον δασυμετρικό χάρτη
+     5. ΣΥΝΑΡΤΗΣΕΙΣ ΜΕΤΑΦΟΡΤΩΣΗΣ ΕΠΙΠΕΔΩΝ - Μεταφόρτωση και απεικόνιση κάθε τύπου επιπέδου
+     6. ΔΗΜΙΟΥΡΓΙΑ ΥΠΟΜΝΗΜΑΤΟΣ - Δυναμικό υπόμνημα βάσει των ενεργών επιπέδων
+     7. ΧΕΙΡΙΣΤΕΣ ΣΥΜΒΑΝΤΩΝ - Απόκριση στις ενέργειες του χρήστη
+     
+     Εστιάστε στα σημεία που επισημαίνονται με 🌍 (υποχρεωτικές τροποποιήσεις)
+     και 🗺️ (προαιρετικές τροποποιήσεις μορφοποίησης)
+     ============================================================ -->
+<script>
+
+// ============================================================
+// 1. ΑΡΧΙΚΟΠΟΙΗΣΗ ΧΑΡΤΗ
+// ============================================================
+// Δημιουργείται το διαδραστικό αντικείμενο του χάρτη στο οποίο απεικονίζονται όλα τα δεδομένα
+
+/**
+* 🌍 Τροποποιήστε τις συντεταγμένες του κέντρου (center) και του επιπέδου εστίασης (zoom), σύμφωνα με την περιοχή μελέτης
+* 
+* center: [γεωγραφικό μήκος, γεωγραφικό πλάτος]
+* - Γεωγραφικό μήκος: -180 έως 180 (αρνητικές τιμές = δυτικά, θετικές = ανατολικά)
+* - Γεωγραφικό πλάτος: -90 έως 90 (αρνητικές τιμές = νότια, θετικές = βόρεια)
+* 
+* zoom: 0 έως 20
+* - 0 = ορατή ολόκληρη η υδρόγειος
+* - 10 = κλίμακα πόλης
+* - 15 = κλίμακα γειτονιάς
+* - 20 = κλίμακα κτιρίου
+* 
+* Προσδιορισμός συντεταγμένων:
+* 1. Μπορείτε να αξιοποιήσετε στο Google Maps
+* 2. Κάντε δεξί κλικ στην περιοχή μελέτης
+* 3. Επιλέξτε τις συντεταγμένες που εμφανίζονται
+* 4. Αντιγράψτε τις τιμές (γεωγραφικό πλάτος, γεωγραφικό μήκος)
+* 5. Αντιστρέψτε τη σειρά σε (μήκος, πλάτος)
+*/
+
+/* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΚΕΝΤΡΟΥ ΚΑΙ ΕΣΤΙΑΣΗΣ ΧΑΡΤΗ */
+const map = new maplibregl.Map({
+  container: 'map',           // Αντιστοιχεί στο στοιχείο <div id="map"> του HTML
+  style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',  // Αρχικό υπόβαθρο
+  center: [28.4, 36.6],       // 🌍 [μήκος, πλάτος] - ΟΡΙΣΤΕ ΤΟ (ΚΑΤΑ ΠΡΟΣΕΓΓΙΣΗ) ΚΕΝΤΡΟ ΤΗΣ ΠΕΡΙΟΧΗΣ ΜΕΛΕΤΗΣ!
+  zoom: 7                    // 🌍 Αρχικό επίπεδο εστίασης - ΕΠΙΛΟΓΗ ΤΙΜΗΣ ΩΣΤΕ ΝΑ ΕΙΝΑΙ ΟΡΑΤΗ ΟΛΟΚΛΗΡΗ Η ΠΕΡΙΟΧΗ ΜΕΛΕΤΗΣ. ΜΙΚΡΟΤΕΡΕΣ ΤΙΜΕΣ = ΣΜΙΚΡΥΝΣΗ (ZOOM OUT)!
+});
+
+// ============================================================
+// 2. ΡΥΘΜΙΣΗ/ΠΡΟΣΑΡΜΟΓΗ ΔΕΔΟΜΕΝΩΝ
+// ============================================================
+// Ορισμός της θέσης κάθε αρχείου GeoJSON και του/των αντίστοιχων πεδίων (στήλη του Attribute Table)
+// που περιέχει τις προς απεικόνιση τιμές
+
+/**
+* url: Θέση (διαδρομή) κάθε αρχείου GeoJSON στο αποθετήριο GitHub (ή τοπικά στον υπολογιστή αν γίνεται επεξεργασία του html με το Noteapd++)
+* 🌍 Ορίστε τις διαδρομές ώστε να παραπέμπουν στα ΔΙΚΑ ΣΑΣ αρχεία δεδομένων
+* 
+* Για επεξεργασία των δεδομένων τοπικά από τον υπολογιστή σας:
+*    - Χρησιμοποιήστε τη σχετική διαδρομή (path), π.χ. 'data/your_file.geojson'
+*    - Βεβαιωθείτε ότι το αρχείο υπάρχει στη συγκεκριμένη θέση/φάκελο του υπολογιστή σας 
+* 
+* Για επεξεργασία του html μέσω του GitHub (χρειάζεται κάποια ώρα, π.χ. 2-3 λεπτά, να αποθηκευτούν οι αλλαγές):
+*    - Ισχύει η ίδια σχετική διαδρομή (π.χ. 'data/dimoi_poipop_WGS.geojson')
+*    - Βεβαιωθείτε ότι το αρχείο έχει υποβληθεί/μεταφορτωθεί (commit) στο αποθετήριό σας
+* 
+* Για μεταφόρτωση δεδομένων από εξωτερικές πηγές:
+*    - Χρησιμοποιήστε πλήρη διεύθυνση URL, π.χ. 'https://example.com/data/file.geojson'
+
+/* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΔΙΑΔΡΟΜΩΝ ΑΡΧΕΙΩΝ ΚΑΙ ΟΝΟΜΑΤΩΝ ΠΕΔΙΩΝ */
+const layerDefinitions = {
+  // Επίπεδο 1
+  popdens: {
+    sourceId: 'popdens-src',                       // Εσωτερικό αναγνωριστικό της πηγής δεδομένων
+    layerId: 'popdens-layer',                      // Εσωτερικό αναγνωριστικό του επιπέδου χάρτη
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME',        // 🌍 Διαδρομή του αρχείου σας
+    dataField: 'FIELD NAME'                           // 🌍 Όνομα πεδίου (στήλης) στο αρχείο GeoJSON
+  },
+  // Επίπεδο 2
+  denscover: {
+    sourceId: 'denscover-src',
+    layerId: 'denscover-layer',
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME',  // 🌍 Διαδρομή του αρχείου σας
+    dataField: 'FIELD NAME'                        // 🌍 Όνομα πεδίου (στήλης) στο αρχείο GeoJSON
+  },
+  // Επίπεδο 3
+  poipop: {
+    sourceId: 'poipop-src',
+    layerId: 'poipop-layer',
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME',        // 🌍 Διαδρομή του αρχείου σας
+    dataField: 'FIELD NAME',                           // 🌍 Όνομα πεδίου (στήλης) στο αρχείο GeoJSON
+    maxValueApprox: 150000                         // 🌍 Ορίστε τη μέγιστη τιμή πληθυσμού (για την κλιμάκωση των μεγεθών των κύκλων)
+  },
+  // Επίπεδο 4
+  contours: {
+    sourceId: 'contours-src',
+    layerId: 'contours-layer',
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME'     // 🌍 Διαδρομή του αρχείου σας
+  },
+  // Επίπεδο 5
+  dots: {
+    sourceId: 'dots-src',
+    layerId: 'dots-layer',
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME'          // 🌍 Διαδρομή του αρχείου σας
+  },
+  // Επίπεδο 6
+  boundaries: {
+    sourceId: 'boundaries-src',
+    layerId: 'boundaries-layer',
+    url: 'DATA FOLDER NAME ON GITHUB/GEOJSON FILE NAME'            // 🌍 Διαδρομή του αρχείου σας
+  }
+};
+
+// Μεταβλητές προσωρινής αποθήκευσης των δεδομένων (αποφυγή επαναλαμβανόμενης μεταφόρτωσης)
+let popdensData = null;      // Δεδομένα χωροπληθούς χάρτη μετά τη μεταφόρτωση τους
+let denscoverData = null;    // Δεδομένα δασυμετρικού χάρτη μετά τη μεταφόρτωση τους
+
+// Καταγραφή των επιπέδων που είναι ορατά στον χάρτη
+const enabledLayers = { 
+  popdens: false,
+  denscover: false,
+  poipop: false,
+  contours: false,
+  dots: false,
+  boundaries: false
+};
+
+// ============================================================
+// 3. ΧΡΩΜΑΤΙΚΟΙ ΣΥΝΔΥΑΣΜΟΙ
+// ============================================================
+// Οι παρακάτω πίνακες ορίζουν τις αποχρώσεις και τις εντάσεις που χρησιμοποιούνται για κάθε μέθοδο ταξινόμησης του χωροπληθούς και του δασυμετρικού χάρτη
+// Το πλήθος των εντάσεων ισούται με το πλήθος των κλάσεων (δηλαδή με το πλήθος των ορίων + 1)
+
+/* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΩΜΑΤΙΚΩΝ ΣΥΝΔΥΑΣΜΩΝ ΧΩΡΟΠΛΗΘΟΥΣ ΧΑΡΤΗ (επίπεδο POPDENS) */
+// 🗺️ Τροποποιήστε τους δεκαεξαδικούς κωδικούς χρωμάτων για να προσαρμόσετε την απεικόνιση του χωροπληθούς χάρτη
+// ΣΗΜΑΝΤΙΚΟ: Οι αποχρώσεις εφαρμόζονται αυτόματα ΤΟΣΟ στον χάρτη ΟΣΟ ΚΑΙ στο υπόμνημα
+// - Ο κώδικας δημιουργίας του υπομνήματος (γραμμές ~1087–1101) χρησιμοποιεί αυτόματα τα χρώματα που ορίζονται εδώ
+// - Οι αποχρώσεις/εντάσεις τροποποιούνται ΜΟΝΟ ΕΔΩ ενώ το υπόμνημα ενημερώνεται αυτόματα
+// - Χρησιμοποιήστε δεκαεξαδική μορφή '#RRGGBB' (π.χ. '#ff0000' = κόκκινο, '#0000ff' = μπλε, '#00ff00' = πράσινο)
+// - Το πλήθος των αποχρώσεων πρέπει να ισούται με το πλήθος των κλάσεων
+//
+// 🎨 ΠΑΡΑΔΕΙΓΜΑΤΑ ΔΕΚΑΕΞΑΔΙΚΩΝ ΚΩΔΙΚΩΝ ΧΡΩΜΑΤΩΝ (HEX):
+// Κόκκινο:   '#ff0000'  |  Μπλε:    '#0000ff'  |  Πράσινο:  '#00ff00'
+// Πορτοκαλί: '#ff8800'  |  Μωβ:     '#8800ff'  |  Ματζέντα: '#ff00ff'
+// Κίτρινο:   '#ffff00'  |  Κυανό:   '#00ffff'  |  Γκρι:     '#808080'
+// Καφέ:      '#8B4513'  |  Ροζ:     '#ff69b4'  |  Πετρόλ:   '#008080'
+//
+// Για διαβαθμισμένες (sequential) χρωματικές ακολουθίες (από το πιο φωτεινό στο πιο σκούρο) χρησιμοποιήστε το ColorBrewer: https://colorbrewer2.org/
+// - Το πλήθος των εντάσεων πρέπει να ισούται με το πλήθος των κλάσεων
+const colorSchemes = {
+  3: ['#ffcccc', '#ff6666', '#990000'],           // 🌍 3 κλάσεις = 3 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+  4: ['#ffcccc', '#ff9999', '#cc0000', '#990000'], // 🌍 4 κλάσεις = 4 εντάσεις (διαβαθμισμένη μεταβολή τιμών από το πιο φωτεινό στο πιο σκούρο)
+  5: ['#ffcccc', '#ff9999', '#ff6666', '#cc0000', '#990000'],  // Προεπιλογή 🌍 5 κλάσεις = 5 εντάσεις (διαβαθμισμένη μεταβολή τιμών από το πιο φωτεινό στο πιο σκούρο)
+  6: ['#ffcccc', '#ff9999', '#ff6666', '#ff3333', '#cc0000', '#990000'], // 🌍 6 κλάσεις = 6 εντάσεις (διαβαθμισμένη μεταβολή τιμών από το πιο φωτεινό στο πιο σκούρο)
+  7: ['#ffcccc', '#ff9999', '#ff6666', '#ff3333', '#ff0000', '#cc0000', '#990000'] // 🌍 7 κλάσεις = 7 εντάσεις (διαβαθμισμένη μεταβολή τιμών από το πιο φωτεινό στο πιο σκούρο)
+};
+
+/* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΩΜΑΤΙΚΩΝ ΣΥΝΔΥΑΣΜΩΝ ΔΑΣΥΜΕΤΡΙΚΟΥ ΧΑΡΤΗ (επίπεδο DENS_COVER) */
+// 🗺️ Τροποποιήστε τους δεκαεξαδικούς κωδικούς HEX (σε αντιστοιχία με τον χωροπληθή χάρτη)
+// ΣΗΜΑΝΤΙΚΟ: Οι αποχρώσεις εφαρμόζονται αυτόματα ΤΟΣΟ στον χάρτη ΟΣΟ ΚΑΙ στο υπόμνημα
+// - Ο κώδικας δημιουργίας του υπομνήματος (γραμμές ~1104–1118) χρησιμοποιεί αυτόματα τις αποχρώσεις που ορίζονται εδώ
+/// - Οι αποχρώσεις/εντάσεις τροποποιούνται ΜΟΝΟ ΕΔΩ, το υπόμνημα ενημερώνεται αυτόματα
+// - Χρησιμοποιήστε δεκαεξαδική μορφή '#RRGGBB' HEX (π.χ. '#ff0000' = κόκκινο, '#0000ff' = μπλε, '#00ff00' = πράσινο)
+// - Το πλήθος των αποχρώσεων πρέπει να ισούται με το πλήθος των κλάσεων
+//
+// 🎨 ΠΑΡΑΔΕΙΓΜΑΤΑ ΔΕΚΑΕΞΑΔΙΚΩΝ ΚΩΔΙΚΩΝ ΧΡΩΜΑΤΩΝ:
+// Κόκκινο:   '#ff0000'  |  Μπλε:    '#0000ff'  |  Πράσινο:  '#00ff00'
+// Πορτοκαλί: '#ff8800'  |  Μωβ:     '#8800ff'  |  Ματζέντα: '#ff00ff'
+// Κίτρινο:   '#ffff00'  |  Κυανό:   '#00ffff'  |  Γκρι:     '#808080'
+// Καφέ:      '#8B4513'  |  Ροζ:     '#ff69b4'  |  Πετρόλ:   '#008080'
+//
+// Για διαβαθμισμένες (sequential) χρωματικές ακολουθίες (από το πιο φωτεινό στο πιο σκούρο) χρησιμοποιήστε το ColorBrewer: https://colorbrewer2.org/
+// - Το πλήθος των εντάσεων πρέπει να ισούται με το πλήθος των κλάσεων
+const denscoverColorSchemes = {
+  3: ['#ffcccc', '#ff6666', '#990000'], // 🌍 3 κλάσεις = 3 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+  4: ['#ffcccc', '#ff9999', '#cc0000', '#990000'], // 🌍 4 κλάσεις = 4 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+  5: ['#ffcccc', '#ff9999', '#ff6666', '#cc0000', '#990000'],  // Προεπιλογή 🌍 5 κλάσεις = 5 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+  6: ['#ffcccc', '#ff9999', '#ff6666', '#ff3333', '#cc0000', '#990000'], // 🌍 6 κλάσεις = 6 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+  7: ['#ffcccc', '#ff9999', '#ff6666', '#ff3333', '#ff0000', '#cc0000', '#990000'] // 🌍 7 κλάσεις = 7 εντάσεις (διαβαθμισμένη μεταβολή τιμών, από το πιο φωτεινό στο πιο σκούρο)
+};
+
+/* 🌍 ΟΡΙΣΜΟΣ ΤΩΝ ΟΡΙΩΝ ΚΛΑΣΕΩΝ ΑΠΟ ΤΟΝ ΧΡΗΣΤΗ (CUSTOM) ΓΙΑ ΤΟ POPDENS */
+// Οι τιμές αυτές ορίζουν τα όρια των κλάσεων στην ταξινόμηση με διαστήματα οριζόμενα από τον χρήστη
+// ΣΗΜΑΝΤΙΚΟ: Το πλήθος των εντάσεων πρέπει να ισούται με το πλήθος των ορίων + 1
+// Παράδειγμα: 5 όρια = 6 εντάσεις (ένα για κάθε διάστημα: <όριο1, όριο1–όριο2, ..., >όριο5)
+// 
+// Διαδικασία τροποποίησης των ορίων:
+// 1. Τροποποιήστε τις τιμές του πίνακα customBreaks (γραμμή 491)
+// 2. Τροποποιήστε τις εντάσεις του πίνακα customColors (γραμμή 492) - Απαιτείται μία εξτρα κατηγορία από το πλήθος των ορίων
+// 3. Επιλέξτε «Custom intervals» στο αναπτυσσόμενο μενού της μεθόδου ταξινόμησης
+// 4. Το υπόμνημα (γραμμές ~1087–1101) ενημερώνεται αυτόματα με τα νέα όρια και τις εντάσεις
+// 5. ΣΤΑ ΔΙΑΣΤΗΜΑΤΑ ΠΟΥ ΜΠΟΡΕΙ ΝΑ ΕΠΙΛΕΞΕΙ Ο ΧΡΗΣΤΗΣ ΔΕΝ ΑΠΑΙΤΕΙΤΑΙ ΝΑ ΟΡΙΣΕΤΕ 3, 4, ..., 7 ΚΛΑΣΕΙΣ. ΤΟ ΠΛΗΘΟΣ ΤΩΝ ΚΛΑΣΕΩΝ ΚΑΙ ΤΑ ΔΙΑΣΤΗΜΑΤΑ ΕΠΙΛΕΓΟΝΤΑΙ ΑΠΟ ΕΣΑΣ
+const customBreaks = [30, 75, 150, 300, 600]; // 🌍 Ορίστε τα όρια των κλάσεων
+const customColors = ['#ffcccc', '#ff9999', '#ff6666', '#cc0000', '#990000', '#660000']; // 🌍 Ορίστε μία ένταση για κάθε κλάση
+
+/* 🌍 ΟΡΙΣΜΟΣ ΤΩΝ ΟΡΙΩΝ ΚΛΑΣΕΩΝ ΤΟΥ ΧΡΗΣΤΗ (CUSTOM) ΓΙΑ ΤΟ DENS_COVER */
+// Οι τιμές αυτές ορίζουν τα όρια των κλάσεων στην ταξινόμηση του χρήστη για τον δασυμετρικό χάρτη
+// ΣΗΜΑΝΤΙΚΟ: Το πλήθος των εντάσεων πρέπει να ισούται με το πλήθος των ορίων + 1
+// Παράδειγμα: 5 όρια = 6 εντάσεις (ένα για κάθε διάστημα: <όριο1, όριο1–όριο2, ..., >όριο5)
+// 
+// Διαδικασία τροποποίησης των ορίων:
+// 1. Τροποποιήστε τις τιμές του πίνακα denscoverCustomBreaks (γραμμή 505)
+// 2. Τροποποιήστε τις εντάσεις του πίνακα denscoverCustomColors (γραμμή 506) - Απαιτείται μία εξτρα κατηγορία από το πλήθος των ορίων
+// 3. Επιλέξτε «Custom intervals» στο αναπτυσσόμενο μενού της μεθόδου ταξινόμησης
+// 4. Το υπόμνημα (γραμμές ~1104–1118) ενημερώνεται αυτόματα με τα νέα όρια και ετνάσεις
+// 5. ΣΤΑ ΔΙΑΣΤΗΜΑΤΑ ΠΟΥ ΟΡΙΖΕΙ Ο ΧΡΗΣΤΗΣ ΔΕΝ ΑΠΑΙΤΕΙΤΑΙ ΝΑ ΟΡΙΣΕΤΕ 3, 4, ..., 7 ΚΛΑΣΕΙΣ. ΤΟ ΠΛΗΘΟΣ ΤΩΝ ΚΛΑΣΕΩΝ ΚΑΙ ΤΑ ΔΙΑΣΤΗΜΑΤΑ ΕΠΙΛΕΓΟΝΤΑΙ ΑΠΟ ΕΣΑΣ
+const denscoverCustomBreaks = [500, 1500, 3500, 6000, 8500]; // 🌍 Ορίστε τα όρια των κλάσεων
+const denscoverCustomColors = ['#ffcccc', '#ff9999', '#ff6666', '#cc0000', '#990000', '#660000']; // 🌍 Ορίστε μία ένταση για κάθε κλάση
+
+// ============================================================
+// 4. ΣΥΝΑΡΤΗΣΕΙΣ ΤΑΞΙΝΟΜΗΣΗΣ
+// ============================================================
+// Οι παρακάτω συναρτήσεις υπολογίζουν αυτόματα τα όρια των κλάσεων για τους χωροπληθείς και δασυμετρικούς χάρτες
+
+/**
+ * equalIntervalBreaks()
+ * Διαιρεί το εύρος των τιμών σε διαστήματα ίσου πλάτους
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ:
+ * Η ταξινόμηση ίσων διαστημάτων διαιρεί το εύρος των τιμών σε κλάσεις ίσου πλάτους.
+ * Για παράδειγμα, εάν οι τιμές κυμαίνονται από 0 έως 100 και ζητούνται 5 κλάσεις, κάθε κλάση
+ * έχει πλάτος 20 μονάδων (0–20, 20–40, 40–60, 60–80, 80–100).
+ * 
+ * ΠΛΕΟΝΕΚΤΗΜΑΤΑ: Ευκολία ερμηνείας, σταθερό πλάτος διαστημάτων
+ * ΜΕΙΟΝΕΚΤΗΜΑΤΑ: Ενδέχεται να προκύψουν κλάσεις με ελάχιστες ή καθόλου τιμές
+ * 
+ * @param {Array} sorted - Πίνακας ταξινομημένων αριθμητικών τιμών
+ * @param {number} n - Πλήθος κλάσεων
+ * @returns {Array} Πίνακας ορίων κλάσεων
+ */
+function equalIntervalBreaks(sorted, n) {
+  const min = sorted[0];
+  const max = sorted[sorted.length-1];
+  if (min === max) return [max];
+  const step = (max - min) / n;
+  const breaks = [];
+  for (let i=1; i<n; i++) {
+    breaks.push(min + step*i);
+  }
+  return breaks.map(b => Number(b.toFixed(2)));
+}
+
+/**
+ * quantileBreaks()
+ * Κατανέμει τις τιμές ενός φαινομένου σε κλάσεις με ίσο (ή περίπου ίσο) πλήθος τιμών
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ:
+ * Η ταξινόμηση με ποσοστημόρια (quantiles) εξασφαλίζει ότι κάθε κλάση περιλαμβάνει κατά προσέγγιση
+ * το ίδιο πλήθος τιμών/παρατηρήσεων. Για παράδειγμα, με 100 Δήμους και
+ * 5 κλάσεις, κάθε κλάση περιλαμβάνει περίπου 20 Δήμους.
+ * 
+ * ΠΛΕΟΝΕΚΤΗΜΑΤΑ: Κατάλληλη για ομοιόμορφα κατανεμημένα δεδομένα. Όλες οι κλάσεις αντιπροσωπεύονται επαρκώς
+ * ΜΕΙΟΝΕΚΤΗΜΑΤΑ: Ενδέχεται να ομαδοποιήσει σημαντικά διαφορετικές τιμές στην ίδια κλάση 
+ * (π.χ. στο διάστημα 1-10 μπορεί στην πρώτη κλάση να ανήκουν τιμές από 1-7, αν οι περισσότερες τιμές είναι από 7-10)
+ * @param {Array} sorted - Πίνακας ταξινομημένων αριθμητικών τιμών
+ * @param {number} n - Πλήθος κλάσεων
+ * @returns {Array} Πίνακας ορίων κλάσεων
+ */
+function quantileBreaks(sorted, n) {
+  const breaks = [];
+  for (let i=1; i<n; i++){
+    const idx = Math.floor((sorted.length * i)/n);
+    breaks.push(sorted[Math.min(idx, sorted.length-1)]);
+  }
+  return breaks.map(b => Number(b.toFixed(2)));
+}
+
+/**
+ * jenksBreaks()
+ * Φυσικά όρια (Jenks) - ελαχιστοποίηση της διακύμανσης (variance) εντός των κλάσεων
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ:
+ * Ο αλγόριθμος φυσικών ορίων του Jenks εντοπίζει «φυσικές» ομαδοποιήσεις στα δεδομένα,
+ * ελαχιστοποιώντας τη διακύμανση εντός των κλάσεων και μεγιστοποιώντας τη διακύμανση μεταξύ τους.
+ * 
+ * ΠΛΕΟΝΕΚΤΗΜΑΤΑ: Αναδεικνύει τις φυσικές συγκεντρώσεις των δεδομένων - Στατιστικά βέλτιστη
+ * ΜΕΙΟΝΕΚΤΗΜΑΤΑ: Υψηλό υπολογιστικό κόστος
+ * 
+ * @param {Array} sorted - Πίνακας ταξινομημένων αριθμητικών τιμών
+ * @param {number} numClasses - Πλήθος κλάσεων
+ * @returns {Array} Πίνακας ορίων κλάσεων
+ */
+function jenksBreaks(sorted, numClasses) {
+  const n = sorted.length;
+  const mat1 = Array.from({length: n+1}, () => Array(numClasses+1).fill(0));
+  const mat2 = Array.from({length: n+1}, () => Array(numClasses+1).fill(0));
+
+  for (let i=1; i<=numClasses; i++) {
+    mat1[1][i] = 1;
+    mat2[1][i] = 0;
+    for (let j=2; j<=n; j++) {
+      mat2[j][i] = Infinity;
+    }
+  }
+
+  for (let l=2; l<=n; l++) {
+    let s1=0, s2=0, w=0;
+    for (let m=1; m<=l; m++) {
+      const i3 = l - m + 1;
+      const val = sorted[i3 - 1];
+      s2 += val*val;
+      s1 += val;
+      w++;
+      const v = s2 - (s1*s1)/w;
+      const i4 = i3 - 1;
+      if (i4 !== 0) {
+        for (let j=2; j<=numClasses; j++){
+          if (mat2[l][j] >= (v + mat2[i4][j-1])) {
+            mat1[l][j] = i3;
+            mat2[l][j] = v + mat2[i4][j-1];
+          }
+        }
+      }
+    }
+    mat1[l][1] = 1;
+    mat2[l][1] = mat2[l-1][1] + (sorted[l-1]-sorted[0])*(sorted[l-1]-sorted[0]);
+  }
+
+  const breaks = [];
+  let k = n;
+  for (let j = numClasses; j >= 2; j--) {
+    const id = mat1[k][j] - 1;
+    breaks.push(sorted[id]);
+    k = mat1[k][j] - 1;
+  }
+  return breaks.reverse().map(b => Number(b.toFixed(2)));
+}
+
+/**
+ * calculateBreaks()
+ * Κεντρική συνάρτηση που καλεί την κατάλληλη μέθοδο ταξινόμησης
+ * 
+ * @param {Array} values - Πίνακας τιμών προς ταξινόμηση
+ * @param {number} numClasses - Πλήθος κλάσεων
+ * @param {string} method - Μέθοδος ταξινόμησης ('equal', 'quantile', 'natural', 'custom')
+ * @param {boolean} isCustom - Ένδειξη χρήσης ορίων οριζόμενων από τον χρήστη
+ * @param {Array} customBreaksArray - Πίνακας ορίων οριζόμενων από τον χρήστη
+ * @returns {Array} Πίνακας ορίων κλάσεων
+ */
+function calculateBreaks(values, numClasses, method, isCustom, customBreaksArray) {
+  const sorted = values.filter(v => v != null && !isNaN(v)).sort((a,b)=>a-b);
+  if (sorted.length === 0) return [];
+  if (method === 'equal') return equalIntervalBreaks(sorted, numClasses);
+  if (method === 'quantile') return quantileBreaks(sorted, numClasses);
+  if (method === 'natural') return jenksBreaks(sorted, numClasses);
+  if (method === 'custom') return customBreaksArray;
+  return equalIntervalBreaks(sorted, numClasses);
+}
+
+/**
+ * createStepExpression()
+ * Δημιουργεί έκφραση (expression) MapLibre για τον χρωματισμό των οντοτήτων βάσει των ορίων των κλάσεων
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ:
+ * Το MapLibre χρησιμοποιεί εκφράσεις (σύνταξη πινάκων) για τη δυναμική μορφοποίηση.
+ * Η έκφραση 'step' λειτουργεί ως πίνακας αντιστοίχισης: «εάν τιμή < όριο1, ένταση1·
+ * εάν τιμή < όριο2, ένταση2· κ.ο.κ.»
+ * 
+ * @param {Array} breaks - Πίνακας ορίων κλάσεων
+ * @param {Array} colors - Πίνακας χρωμάτων (μήκος = breaks.length + 1)
+ * @param {string} field - Όνομα του πεδίου από το οποίο αναγιγνώσκονται οι τιμές
+ * @returns {Array} Έκφραση step της MapLibre
+ */
+function createStepExpression(breaks, colors, field) {
+  const expr = ['step', ['get', field], colors[0]];
+  for (let i=0; i<breaks.length; i++){
+    expr.push(breaks[i]);
+    expr.push(colors[i+1] || colors[colors.length-1]);
+  }
+  return expr;
+}
+
+/**
+ * ensureSource()
+ * Προσθέτει ή ενημερώνει μια πηγή δεδομένων (σε μορφή GeoJSON) στον χάρτη
+ * 
+ * @param {string} id - Αναγνωριστικό της πηγής
+ * @param {string|object} urlOrGeojson - Διεύθυνση URL προς ανάκτηση ή αντικείμενο GeoJSON
+ */
+function ensureSource(id, urlOrGeojson) {
+  if (!map.getSource(id)) {
+    map.addSource(id, { type: 'geojson', data: urlOrGeojson });
+  } else {
+    if (typeof urlOrGeojson === 'object') {
+      map.getSource(id).setData(urlOrGeojson);
+    }
+  }
+}
+
+// ============================================================
+// 5. ΣΥΝΑΡΤΗΣΕΙΣ ΜΕΤΑΦΟΡΤΩΣΗΣ ΘΕΜΑΤΙΚΩΝ ΕΠΙΠΕΔΩΝ
+// ============================================================
+// Οι συναρτήσεις αυτές μεταφορτώνουν και απεικονίζουν κάθε θεματικό επίπεδο της διαδικτυακής εφαρμογής
+
+/**
+ * applyPopDensClassification()
+ * Εφαρμόζει την επιλεγμένη μέθοδο ταξινόμησης στο θεματικό επίπεδο του χωροπληθούς χάρτη
+ * 
+ * Διαδικασία:
+ * 1. Ανάγνωση της μεθόδου ταξινόμησης και του πλήθους κλάσεων που επέλεξε ο χρήστης
+ * 2. Υπολογισμός των ορίων κλάσεων με την επιλεγμένη μέθοδο
+ * 3. Δημιουργία του χρωματικού μοτίβου για το MapLibre
+ * 4. Προσθήκη ή ενημέρωση του επιπέδου στον χάρτη
+ * 5. Ενημέρωση του υπομνήματος με τις νέες κλάσεις
+ */
+function applyPopDensClassification() {
+  if (!popdensData) {
+    console.warn('No popdensData cached.');
+    return;
+  }
+  
+  const method = document.getElementById('classificationMethod').value;
+  const nclasses = parseInt(document.getElementById('numClasses').value,10);
+  
+  let colors, breaks;
+  
+  if (method === 'custom') {
+    breaks = customBreaks;
+    colors = customColors;
+  } else {
+    colors = colorSchemes[nclasses] || colorSchemes[5];
+    const values = popdensData.features.map(f => parseFloat(f.properties[layerDefinitions.popdens.dataField]));
+    breaks = calculateBreaks(values, nclasses, method, false, null);
+  }
+
+  const expr = createStepExpression(breaks, colors, layerDefinitions.popdens.dataField);
+  ensureSource(layerDefinitions.popdens.sourceId, popdensData);
+
+  if (map.getLayer(layerDefinitions.popdens.layerId)) {
+    map.setPaintProperty(layerDefinitions.popdens.layerId, 'fill-color', expr);
+  } else {
+    map.addLayer({
+      id: layerDefinitions.popdens.layerId,
+      type: 'fill',
+      source: layerDefinitions.popdens.sourceId,
+      paint: {
+        'fill-color': expr,
+        'fill-opacity': parseInt(document.getElementById('popdensOpacity').value,10)/100
+      }
+    });
+  }
+
+  layerDefinitions.popdens.breaks = breaks;
+  layerDefinitions.popdens.colors = colors;
+  enabledLayers.popdens = true;
+  document.getElementById('popdensControls').style.display = 'block';
+  updateLegend();
+}
+
+/**
+ * loadPopDensLayer()
+ * Ανακτά το αρχείο GeoJSON του χωροπληθούς χάρτη και εφαρμόζει τη μέθοδο ταξινόμησης
+ */
+function loadPopDensLayer() {
+  fetch(layerDefinitions.popdens.url)
+    .then(r => r.json())
+    .then(gj => {
+      popdensData = gj;
+      applyPopDensClassification();
+    })
+    .catch(err => {
+      console.error('Failed to load POPDENS:', err);
+      alert('Error loading POPDENS geojson.');
+    });
+}
+
+/**
+ * applyDensCoverClassification()
+ * Εφαρμόζει την ταξινόμηση στο θεματικό επίπεδο του δασυμετρικού χάρτη
+ * 
+ * Ανάλογη της applyPopDensClassification, για τον δασυμετρικό χάρτη
+ */
+function applyDensCoverClassification() {
+  if (!denscoverData) {
+    console.warn('No denscoverData cached.');
+    return;
+  }
+  
+  const method = document.getElementById('denscoverClassificationMethod').value;
+  const nclasses = parseInt(document.getElementById('denscoverNumClasses').value,10);
+  
+  let colors, breaks;
+  
+  if (method === 'custom') {
+    breaks = denscoverCustomBreaks;
+    colors = denscoverCustomColors;
+  } else {
+    colors = denscoverColorSchemes[nclasses] || denscoverColorSchemes[5];
+    const values = denscoverData.features.map(f => parseFloat(f.properties[layerDefinitions.denscover.dataField]));
+    breaks = calculateBreaks(values, nclasses, method, false, null);
+  }
+
+  const expr = createStepExpression(breaks, colors, layerDefinitions.denscover.dataField);
+  ensureSource(layerDefinitions.denscover.sourceId, denscoverData);
+
+  if (map.getLayer(layerDefinitions.denscover.layerId)) {
+    map.setPaintProperty(layerDefinitions.denscover.layerId, 'fill-color', expr);
+  } else {
+    map.addLayer({
+      id: layerDefinitions.denscover.layerId,
+      type: 'fill',
+      source: layerDefinitions.denscover.sourceId,
+      paint: {
+        'fill-color': expr,
+        'fill-opacity': parseInt(document.getElementById('denscoverOpacity').value,10)/100
+      }
+    });
+  }
+
+  layerDefinitions.denscover.breaks = breaks;
+  layerDefinitions.denscover.colors = colors;
+  enabledLayers.denscover = true;
+  document.getElementById('denscoverControls').style.display = 'block';
+  updateLegend();
+}
+
+/**
+ * loadDensCoverLayer()
+ * Ανακτά το αρχείο GeoJSON του δασυμετρικού χάρτη και εφαρμόζει τη μέθοδο ταξινόμησης
+ */
+function loadDensCoverLayer() {
+  fetch(layerDefinitions.denscover.url)
+    .then(r => r.json())
+    .then(gj => {
+      denscoverData = gj;
+      applyDensCoverClassification();
+    })
+    .catch(err => {
+      console.error('Failed to load DENS_COVER:', err);
+      alert('Error loading DENS_COVER geojson.');
+    });
+}
+
+/**
+ * loadPoipopLayer()
+ * Μεταφορτώνει το επίπεδο αναλογικών συμβόλων (κύκλων)
+ * 
+ * 🎨 ΕΛΕΓΧΟΣ ΣΕΙΡΑΣ ΣΧΕΔΙΑΣΗΣ
+ * 
+ * Το MapLibre GL σχεδιάζει τα κυκλικά σύμβολα με τη σειρά εμφάνισής τους στο αρχείο GeoJSON.
+ * Προκειμένου οι μικρότεροι κύκλοι να εμφανίζονται πάντα πάνω από τους μεγαλύτερους, τα δεδομένα
+ * ανακτώνται, ταξινομούνται κατά την τιμή του φαινομένου (πρώτα ο μεγαλύτερος) και έπειτα προστίθενται στον χάρτη.
+ * 
+ * Η ταξινόμηση εξασφαλίζει ότι:
+ * - Οι μεγάλοι κύκλοι σχεδιάζονται πρώτοι → εμφανίζονται στο πίσω μέρος (backwards)
+ * - Οι μικροί κύκλοι σχεδιάζονται τελευταίοι → εμφανίζονται μπροστά (στην κορυφή, forward/in front)
+ * - Βελτιώνεται η αναγνωσιμότητα των Δήμων με μικρότερο πληθυσμό
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ: Γιατί κλιμάκωση Flannery;
+ * 
+ * Κατά την οπτική σύγκριση κύκλων διαφορετικού μεγέθους, ο παρατηρητής υποεκτιμά
+ * τη διαφορά μεγέθους. Για παράδειγμα, όταν ένας κύκλος έχει τετραπλάσιο εμβαδόν
+ * από έναν άλλον, ΔΕΝ ΓΙΝΕΤΑΙ ΑΝΤΙΛΗΠΤΟΣ ως τετραπλάσιος, αλλά περίπου ως 2–3 φορές μεγαλύτερος.
+ * 
+ * Ο James J. Flannery μελέτησε το φαινόμενο από το 1956 και διαπίστωσε ότι η χρήση εκθέτη
+ * 0.57 (αντί του 0.5 που αντιστοιχεί σε αυστηρά αναλογική κλιμάκωση εμβαδού) καθιστά
+ * το αντιληπτό μέγεθος των κύκλων πιο αναλογικό ως προς τις τιμές των δεδομένων.
+ * 
+ * ΤΥΠΟΣ: ακτίνα = (value / maxValue) ^ 0.57 × maxRadius
+ * 
+ * Όπου:
+ * - value = πληθυσμός της συγκεκριμένης χωρικής οντότητας
+ * - maxValue = μέγιστη τιμή πληθυσμού (maxValueApprox, γραμμή 390)
+ * - 0.57 = εκθέτης Flannery για την αντιληπτική διόρθωση
+ * - maxRadius = μέγιστη ακτίνα κύκλου σε pixel
+ */
+function loadPoipopLayer() {
+  const def = layerDefinitions.poipop;
+  
+  // Ανάκτηση των δεδομένων GeoJSON
+  fetch(def.url)
+    .then(r => r.json())
+    .then(geojson => {
+      // ============================================================
+      // ΤΑΞΙΝΟΜΗΣΗ ΧΩΡΙΚΩΝ ΟΝΤΟΤΗΤΩΝ ΩΣ ΠΡΟΣ ΠΛΗΘΥΣΜΟ (ΠΡΩΤΑ Η ΜΕΓΑΛΥΤΕΡΗ)
+      // ============================================================
+      // Εξασφαλίζεται ότι οι μικρότεροι κύκλοι σχεδιάζονται επάνω από τους μεγαλύτερους
+      // Το MapLibre σχεδιάζει τις οντότητες με τη σειρά του πίνακα. Εφαρμόζεται φθίνουσα ταξινόμηση των τιμών του φαινομένου.
+      // ============================================================
+      
+      geojson.features.sort((a, b) => {
+        const valA = parseFloat(a.properties[def.dataField]) || 0;
+        const valB = parseFloat(b.properties[def.dataField]) || 0;
+        return valB - valA;  // Φθίνουσα σειρά: πρώτα η μεγαλύτερη, τελευταία η μικρότερη
+      });
+      
+      // Έλεγχος: καταγραφή της πρώτης και της τελευταίας χωρικής οντότητας για επαλήθευση της ταξινόμησης
+      console.log('Sorted proportional symbols by population (largest first)');
+      console.log('First feature (largest):', geojson.features[0].properties[def.dataField]);
+      console.log('Last feature (smallest):', geojson.features[geojson.features.length - 1].properties[def.dataField]);
+      
+      // Προσθήκη των ταξινομημένων δεδομένων 
+      ensureSource(def.sourceId, geojson);
+
+      const maxR = parseInt(document.getElementById('maxRadius').value,10);
+      const vL = def.maxValueApprox || 150000; // 🌍 Ορίστε την ίδια τιμή με τη γραμμή 390 (μέγιστη τιμή του πεδίου πληθυσμού στο αρχείο GeoJSON)
+      const radiusExpr = ['*', ['^', ['/', ['get', def.dataField], vL], 0.57], maxR]; // 🗺️ Κατά κανόνα δεν απαιτείται τροποποίηση, εκτός εάν επιθυμείτε να δοκιμάσετε εναλλακτικές τιμές κλιμάκωσης
+
+      if (!map.getLayer(def.layerId)) {
+        map.addLayer({
+          id: def.layerId,
+          type: 'circle',
+          source: def.sourceId,
+          paint: {
+            'circle-color': 'rgba(255,0,0,0.25)',  // 🌍 Γέμισμα/πλήρωση της απόχρωσης των κύκλων (το υπόμνημα χρησιμοποιεί μόνο περίγραμμα / βλ. γραμμές ~1170–1184)
+            'circle-radius': radiusExpr,
+            'circle-opacity': parseInt(document.getElementById('poipopOpacity').value,10)/100,
+            'circle-stroke-color': 'red',          // 🌍 Απόχρωση του περιγράμματος των κύκλων (τροποποιήστε αντίστοιχα και το stroke="red" στο υπόμνημα, γραμμές ~1170–1184)
+            'circle-stroke-width': 0.8
+          }
+        });
+      } else {
+        map.setPaintProperty(def.layerId, 'circle-radius', radiusExpr);
+        map.setPaintProperty(def.layerId, 'circle-opacity', parseInt(document.getElementById('poipopOpacity').value,10)/100);
+      }
+
+      enabledLayers.poipop = true;
+      document.getElementById('poipopControls').style.display = 'block';
+      updateLegend();
+    })
+    .catch(err => {
+      console.error('Failed to load proportional symbols:', err);
+      alert('Error loading proportional symbols GeoJSON.');
+    });
+}
+
+/**
+ * updatePoipopRadius()
+ * Ενημερώνει το μέγεθος των κύκλων κατά τη ρύθμιση του slider για το μέγεθος ακτίνας
+ */
+function updatePoipopRadius() {
+  const def = layerDefinitions.poipop;
+  if (!map.getLayer(def.layerId)) return;
+  
+  const maxR = parseInt(document.getElementById('maxRadius').value,10);
+  const vL = def.maxValueApprox || 150000; // 🌍 Ορίστε την ίδια τιμή με τις γραμμές 390 και 894 (μέγιστη τιμή του πεδίου πληθυσμού στο GeoJSON)
+  const radiusExpr = ['*', ['^', ['/', ['get', def.dataField], vL], 0.57], maxR]; // 🗺️ Κατά κανόνα δεν απαιτείται τροποποίηση, εκτός εάν επιθυμείτε να δοκιμάσετε εναλλακτικές τιμές κλιμάκωσης
+  
+  map.setPaintProperty(def.layerId, 'circle-radius', radiusExpr);
+  updateLegend();
+}
+
+/**
+ * loadContoursLayer()
+ * Μεταφορτώνει τις ισοπληθείς καμπύλες του δυναμικού του πληθυσμού
+ * 
+ * Οι καμπύλες συνδέουν θέσεις ίσου δυναμικού και είναι χρήσιμες για
+ * τον εντοπισμό πληθυσμιακών κέντρων και των ζωνών επιρροής τους.
+ */
+function loadContoursLayer() {
+  const def = layerDefinitions.contours;
+  ensureSource(def.sourceId, def.url);
+
+  const widthExpr = ['case', ['==', ['get', 'ID'], 1], 3, 1.2];
+  const color = '#8B0000';  // 🌍 Απόχρωση των καμπυλών (τροποποιήστε αντίστοιχα και το stroke="#8B0000" στο υπόμνημα, γραμμές ~1198–1199)
+
+  if (!map.getLayer(def.layerId)) {
+    map.addLayer({
+      id: def.layerId,
+      type: 'line',
+      source: def.sourceId,
+      paint: {
+        'line-color': color,
+        'line-width': widthExpr,
+        'line-opacity': parseInt(document.getElementById('contoursOpacity').value,10)/100
+      }
+    });
+  } else {
+    map.setPaintProperty(def.layerId, 'line-width', widthExpr);
+    map.setPaintProperty(def.layerId, 'line-opacity', parseInt(document.getElementById('contoursOpacity').value,10)/100);
+  }
+
+  enabledLayers.contours = true;
+  document.getElementById('contoursControls').style.display = 'block';
+  updateLegend();
+}
+
+/**
+ * loadDotsLayer()
+ * Μεταφορτώνει το επίπεδο του χάρτη κουκκίδων
+ * 
+ * 📚 ΘΕΩΡΗΤΙΚΟ ΥΠΟΒΑΘΡΟ:
+ * Στους χάρτες κουκκίδων κάθε κουκκίδα αντιστοιχεί σε σταθερό πλήθος κατοίκων
+ * (π.χ. 1 κουκκίδα = 500 κάτοικοι). Η οπτική πυκνότητα των κουκκίδων αποδίδει
+ * τα χωρικά πρότυπα συγκέντρωσης του πληθυσμού.
+ */
+function loadDotsLayer() {
+  const def = layerDefinitions.dots;
+  ensureSource(def.sourceId, def.url);
+
+  const dotSize = parseFloat(document.getElementById('dotSize').value);
+  const opacity = parseInt(document.getElementById('dotsOpacity').value,10)/100;
+
+  if (!map.getLayer(def.layerId)) {
+    map.addLayer({
+      id: def.layerId,
+      type: 'circle',
+      source: def.sourceId,
+      paint: {
+        'circle-color': '#ff0000',  // 🌍 Απόχρωση των κουκκίδων (τροποποιήστε αντίστοιχα και το fill="#ff0000" στο υπόμνημα, γραμμή ~1209)
+        'circle-radius': dotSize,
+        'circle-opacity': opacity
+      }
+    });
+  } else {
+    map.setPaintProperty(def.layerId, 'circle-radius', dotSize);
+    map.setPaintProperty(def.layerId, 'circle-opacity', opacity);
+  }
+
+  enabledLayers.dots = true;
+  document.getElementById('dotsControls').style.display = 'block';
+  updateLegend();
+}
+
+/**
+ * loadBoundariesLayer()
+ * Μεταφορτώνει τις γραμμές των ορίων των Δήμων
+ * 
+ * Τα όρια παρέχουν γεωγραφικό πλαίσιο αναφοράς, απεικονίζοντας τις επίσημες
+ * διοικητικές διαιρέσεις.
+ */
+function loadBoundariesLayer() {
+  const def = layerDefinitions.boundaries;
+  ensureSource(def.sourceId, def.url);
+
+  if (!map.getLayer(def.layerId)) {
+    map.addLayer({
+      id: def.layerId,
+      type: 'line',
+      source: def.sourceId,
+      paint: {
+        'line-color': '#bbbbbb',  // 🗺️ Απόχρωση των ορίων (τροποποιήστε αντίστοιχα και το stroke="#bbbbbb" στο υπόμνημα, γραμμή ~1217)
+        'line-width': 1,
+        'line-opacity': parseInt(document.getElementById('boundariesOpacity').value,10)/100
+      }
+    });
+  } else {
+    map.setPaintProperty(def.layerId, 'line-opacity', parseInt(document.getElementById('boundariesOpacity').value,10)/100);
+  }
+
+  enabledLayers.boundaries = true;
+  document.getElementById('boundariesControls').style.display = 'block';
+  updateLegend();
+}
+
+/**
+ * removeLayer()
+ * Αφαιρεί ένα επίπεδο από τον χάρτη όταν ο χρήστης το απο-επιλέγει
+ * 
+ * @param {string} name - Όνομα του επιπέδου προς αφαίρεση
+ */
+function removeLayer(name) {
+  const def = layerDefinitions[name];
+  if (map.getLayer(def.layerId)) map.removeLayer(def.layerId);
+  if (map.getSource(def.sourceId)) map.removeSource(def.sourceId);
+  enabledLayers[name] = false;
+  const c = document.getElementById(name + 'Controls');
+  if (c) c.style.display = 'none';
+  updateLegend();
+}
+
+// ============================================================
+// 6. ΔΗΜΙΟΥΡΓΙΑ ΥΠΟΜΝΗΜΑΤΟΣ
+// ============================================================
+// Δυναμική δημιουργία του υπομνήματος βάσει των ενεργών επιπέδων
+
+/* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΤΙΤΛΟΥ ΚΑΙ ΚΕΙΜΕΝΟΥ ΥΠΟΜΝΗΜΑΤΟΣ */
+function updateLegend() {
+  const legend = document.getElementById('legend');
+  let html = '';
+
+  /* 🌍 Τροποποιήστε το κείμενο που ακολουθεί για να ορίσετε τον τίτλο και τα στοιχεία ταυτότητας του χάρτη */
+  html += `
+    <div class="legend-header">
+      <div class="legend-map-title">THESSALIA POPULATION</div>
+      <div class="legend-author">
+        <strong>Data source:</strong> Hellenic Statistical Authority - Population data 2021<br>
+        <strong>Produced by:</strong> XXX<br> <!-- 🌍 Ονοματεπώνυμο συντάκτη -->
+        <strong>Student ID:</strong> XXX<br> <!-- 🌍 Αριθμός μητρώου φοιτητή -->
+        National Technical University of Athens (NTUA)<br>
+        School of Rural, Surveying & Geoinformatics Engineering<br>
+        Cartography Laboratory<br>
+        Thematic Cartography, Academic Year 2026-2027
+      </div>
+    </div>
+  `;
+
+  // Υπόμνημα χωροπληθούς χάρτη
+  if (enabledLayers.popdens && layerDefinitions.popdens.breaks) {
+    const breaks = layerDefinitions.popdens.breaks;
+    const colors = layerDefinitions.popdens.colors;
+    
+    // 🌍 Αντικαταστήστε το «Choropleth map (people / km²)» με τον τίτλο υπομνήματος της επιλογής σας
+    html += `<div class="legend-title">Choropleth map (people / km²)</div>`;
+    html += `<div class="legend-row"><div class="legend-color" style="background:${colors[0]}"></div><div>&lt; ${breaks[0]}</div></div>`;
+    
+    for (let i=0; i<breaks.length-1; i++){
+      html += `<div class="legend-row"><div class="legend-color" style="background:${colors[i+1]}"></div><div>${breaks[i]} – ${breaks[i+1]}</div></div>`;
+    }
+    
+    html += `<div class="legend-row"><div class="legend-color" style="background:${colors[colors.length-1]}"></div><div>&gt; ${breaks[breaks.length-1]}</div></div>`;
+    html += '<hr>';
+  }
+
+  // Υπόμνημα δασυμετρικού χάρτη
+  if (enabledLayers.denscover && layerDefinitions.denscover.breaks) {
+    const breaks = layerDefinitions.denscover.breaks;
+    const colors = layerDefinitions.denscover.colors;
+    
+    // 🌍 Αντικαταστήστε το «Dasymmetric map (people / km² by land cover zone)» με τον τίτλο υπομνήματος της επιλογής σας
+    html += `<div class="legend-title">Dasymmetric map (people / km² by land cover zone)</div>`;
+    html += `<div class="legend-row"><div class="legend-color" style="background:${colors[0]}"></div><div>&lt; ${breaks[0]}</div></div>`;
+    
+    for (let i=0; i<breaks.length-1; i++){
+      html += `<div class="legend-row"><div class="legend-color" style="background:${colors[i+1]}"></div><div>${breaks[i]} – ${breaks[i+1]}</div></div>`;
+    }
+    
+    html += `<div class="legend-row"><div class="legend-color" style="background:${colors[colors.length-1]}"></div><div>&gt; ${breaks[breaks.length-1]}</div></div>`;
+    html += '<hr>';
+  }
+
+  /* 🌍 ΤΡΟΠΟΠΟΙΗΣΗ ΜΕΓΕΘΩΝ ΚΥΚΛΩΝ ΥΠΟΜΝΗΜΑΤΟΣ */
+  // Υπόμνημα αναλογικών συμβόλων
+  if (enabledLayers.poipop) {
+    const maxR = parseInt(document.getElementById('maxRadius').value,10);
+    const maxVal = layerDefinitions.poipop.maxValueApprox || 150000; // 🌍 Ορίστε την ίδια τιμή με τις γραμμές 390 και 894 (μέγιστη τιμή του πεδίου πληθυσμού στο GeoJSON)
+    
+    // 🌍 Προσαρμόστε τις τιμές στο εύρος των δεδομένων σας
+    const value1 = 500;      // 🌍 Μικρότερος κύκλος (επιλέξτε ενδεικτική τιμή)
+    const value2 = 8000;     // 🌍 Μικρός–μεσαίος κύκλος (επιλέξτε ενδεικτική τιμή)
+    const value3 = 40000;     // 🌍 Μεσαίος–μεγάλος κύκλος (επιλέξτε ενδεικτική τιμή)
+    const value4 = 80000;    // 🌍 Μεγαλύτερος κύκλος (επιλέξτε ενδεικτική τιμή)
+    
+    // Ετικέτες κειμένου που εμφανίζονται για κάθε κύκλο
+    const label1 = "500"; // 🌍 Ορίστε την ίδια τιμή με τη γραμμή 1127
+    const label2 = "8,000"; // 🌍 Ορίστε την ίδια τιμή με τη γραμμή 1128
+    const label3 = "40,000"; // 🌍 Ορίστε την ίδια τιμή με τη γραμμή 1129
+    const label4 = "80,000"; // 🌍 Ορίστε την ίδια τιμή με τη γραμμή 1130
+    
+    // Υπολογισμός μεγεθών κύκλων με την εφαρμογή της μεθόδου του Flannery
+    // Χρήση του 100% της maxRadius για ευκρινή απόδοση του υπομνήματος
+    const scaleFactor = 1.0;  // 100% του πραγματικού μεγέθους στον χάρτη
+    
+    // Εφαρμογή του τύπου Flannery: ακτίνα = (value/max)^0.57 × maxRadius × scaleFactor
+	// 🗺️ Κατά κανόνα δεν απαιτείται τροποποίηση, εκτός εάν επιθυμείτε να δοκιμάσετε εναλλακτικές τιμές κλιμάκωσης (όπως στις γραμμές 895 και 935)
+    const r1 = Math.pow(value1 / maxVal, 0.57) * maxR * scaleFactor;
+    const r2 = Math.pow(value2 / maxVal, 0.57) * maxR * scaleFactor;
+    const r3 = Math.pow(value3 / maxVal, 0.57) * maxR * scaleFactor;
+    const r4 = Math.pow(value4 / maxVal, 0.57) * maxR * scaleFactor;
+    
+    // Υπολογισμός διαστάσεων και θέσεων του SVG του υπομνήματος
+    // Όλοι οι κύκλοι ευθυγραμμίζονται στη ΒΑΣΗ και κεντράρονται οριζόντια
+    const svgWidth = r4 * 2 + 60;    // Πλάτος βάσει του μεγαλύτερου κύκλου + περιθώρια
+    const svgHeight = r4 * 2 + 30;   // Ύψος βάσει του μεγαλύτερου κύκλου + χώρος για ετικέτες
+    const centerX = svgWidth / 2;    // Οριζόντιο κέντρο
+    const bottomY = svgHeight - 10;  // Θέση της γραμμής βάσης
+    
+    // Υπολογισμός θέσεων Y - όλοι οι κύκλοι εδράζονται στην ίδια γραμμή βάσης
+    const cy1 = bottomY - r1;  // Μικρότερος κύκλος
+    const cy2 = bottomY - r2;  // Μεσαίος κύκλος
+    const cy3 = bottomY - r3;  // Μεγάλος κύκλος
+    const cy4 = bottomY - r4;  // Μεγαλύτερος κύκλος
+
+    // 🌍 Στο υπόμνημα αναλογικών συμβόλων μπορείτε να αντικαταστήσετε το «Population (indicative values)» με τον τίτλο της επιλογής σας
+    html += `<div class="legend-title">Population (indicative values)</div>`;
+    html += `<div style="text-align:center"><svg width="${svgWidth}" height="${svgHeight}">`;
+    
+    // Σχεδίαση ΤΕΣΣΑΡΩΝ ΕΓΓΕΓΡΑΜΜΕΝΩΝ κύκλων από τον μεγαλύτερο στον μικρότερο (από πίσω προς τα εμπρός)
+    // Όλοι οι κύκλοι ευθυγραμμίζονται στη ΒΑΣΗ ενώ οι ετικέτες τοποθετούνται ΕΠΑΝΩ από κάθε κύκλο
+    // Με fill="none" είναι ορατό μόνο το κόκκινο περίγραμμα (χωρίς ανάμειξη χρωμάτων)
+    
+    // 🌍 Μεγαλύτερος κύκλος (value4 = 80,000) - σχεδιάζεται πρώτος και εμφανίζεται πίσω (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 906)
+    html += `<circle cx="${centerX}" cy="${cy4}" r="${r4}" fill="none" stroke="red" stroke-width="1.5"/>`;
+    html += `<text x="${centerX}" y="${cy4 - r4 - 5}" text-anchor="middle" font-size="11" fill="#333">${label4}</text>`;
+    
+    // 🌍 Μεγάλος κύκλος (value3 = 40,000) (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 906)
+    html += `<circle cx="${centerX}" cy="${cy3}" r="${r3}" fill="none" stroke="red" stroke-width="1.5"/>`;
+    html += `<text x="${centerX}" y="${cy3 - r3 - 5}" text-anchor="middle" font-size="11" fill="#333">${label3}</text>`;
+    
+    // 🌍 Μεσαίος κύκλος (value2 = 8,000) (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 906)
+    html += `<circle cx="${centerX}" cy="${cy2}" r="${r2}" fill="none" stroke="red" stroke-width="1.5"/>`;
+    html += `<text x="${centerX}" y="${cy2 - r2 - 5}" text-anchor="middle" font-size="11" fill="#333">${label2}</text>`;
+    
+    // 🌍 Μικρότερος κύκλος (value1 = 500) - σχεδιάζεται τελευταίος και εμφανίζεται μπροστά (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 906)
+    html += `<circle cx="${centerX}" cy="${cy1}" r="${r1}" fill="none" stroke="red" stroke-width="1.5"/>`;
+    html += `<text x="${centerX}" y="${cy1 - r1 - 5}" text-anchor="middle" font-size="11" fill="#333">${label1}</text>`;
+    
+    // 🗺️ Η απόχρωση του περιγράμματος τροποποιείται μέσω του stroke="red" ανωτέρω
+    // Σημείωση: με fill="none" δεν εφαρμόζεται πλήρωση, εμφανίζεται μόνο το κόκκινο περίγραμμα
+    // Όλοι οι κύκλοι έχουν κοινό οριζόντιο κέντρο, αλλά εδράζονται στην κοινή γραμμή βάσης
+    // Σε περίπτωση αλλαγής της απόχρωσης εδώ, τροποποιήστε αντίστοιχα και το 'circle-stroke-color' του επιπέδου (γραμμές ~903–906)
+    
+    html += `</svg></div><hr>`;
+  }
+
+  // Υπόμνημα ισοπληθών καμπυλών
+  if (enabledLayers.contours) {
+    // 🌍 Αντικαταστήστε το «Population dynamic (2M & 4M)» με τον τίτλο υπομνήματος της επιλογής σας
+    html += `<div class="legend-title">Population dynamic (2M & 4M)</div>`;
+    html += `<div class="legend-row"><svg class="legend-line"><line x1="0" y1="7" x2="40" y2="7" stroke="#8B0000" stroke-width="3"/></svg><div>Primary (Id = 1)</div></div>`;
+    html += `<div class="legend-row"><svg class="legend-line"><line x1="0" y1="7" x2="40" y2="7" stroke="#8B0000" stroke-width="1.2"/></svg><div>Secondary (Id = 2)</div></div>`;
+    // 🌍 Το χρώμα των καμπυλών στο υπόμνημα τροποποιείται μέσω του stroke="#8B0000"
+    // Τροποποιήστε αντίστοιχα και την ασπόχρωση του επιπέδου στη γραμμή ~953, const color = '#8B0000' (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 953)
+    html += '<hr>';
+  }
+
+  // Υπόμνημα χάρτη κουκκίδων
+  if (enabledLayers.dots) {
+    // 🌍 Αντικαταστήστε το «Population density» με τον τίτλο υπομνήματος της επιλογής σας
+    html += `<div class="legend-title">Population density</div>`;
+    html += `<div class="legend-row"><svg width="30" height="24"><circle cx="15" cy="12" r="${parseFloat(document.getElementById('dotSize').value)}" fill="#ff0000"/></svg><div>1 dot = 500 people</div></div>`;
+    // 🌍 Τροποποιήστε το fill="#ff0000" (απόχρωση κουκκίδων) και το «500 people» σύμφωνα με τα δεδομένα σας
+    // Τροποποιήστε αντίστοιχα και την απόχρωση του επιπέδου στη γραμμή ~998, 'circle-color': '#ff0000' (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 998)
+    html += '<hr>';
+  }
+
+  // Υπόμνημα ορίων Δήμων
+  if (enabledLayers.boundaries) {
+    html += `<div class="legend-row"><svg width="40" height="18"><line x1="0" y1="9" x2="40" y2="9" stroke="#bbbbbb" stroke-width="1"/></svg> <div> Municipal boundaries</div></div>`;
+    // 🗺️ Η απόχρωση των ορίων στο υπόμνημα τροποποιείται μέσω του stroke="#bbbbbb"
+    // Τροποποιήστε αντίστοιχα και την απόχρωση του επιπέδου στη γραμμή ~1030, 'line-color': '#bbbbbb' (ΙΔΙΟ ΧΡΩΜΑ ΜΕ ΤΗ ΓΡΑΜΜΗ 1030)
+  }
+
+  // Προσθήκη υπόδειξης αλλαγής μεγέθους στο κάτω μέρος του υπομνήματος
+  if (html.length) {
+    html += `<div style="text-align: right; font-size: 10px; color: #999; margin-top: 10px;">💡 Drag corner to resize</div>`;
+  }
+
+  // Εμφάνιση ή απόκρυψη του υπομνήματος ανάλογα με την ύπαρξη ενεργών επιπέδων
+  if (html.length) {
+    legend.innerHTML = html;
+    legend.style.display = 'block';
+  } else {
+    legend.style.display = 'none';
+  }
+}
+
+// ============================================================
+// 7. ΧΕΙΡΙΣΤΕΣ ΣΥΜΒΑΝΤΩΝ
+// ============================================================
+// Οι συναρτήσεις αυτές αποκρίνονται στις ενέργειες του χρήστη στη διεπαφή
+
+/**
+ * showHideControls()
+ * Εμφανίζει/αποκρύπτει τα πλαίσια ελέγχου των επιπέδων ανάλογα με την κατάσταση των πλαισίων επιλογής
+ */
+function showHideControls() {
+  Object.keys(enabledLayers).forEach(k => {
+    const checkbox = document.getElementById(k + 'Toggle');
+    const controls = document.getElementById(k + 'Controls');
+    if (!controls) return;
+    controls.style.display = checkbox.checked ? 'block' : 'none';
+  });
+}
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου χωροπληθούς χάρτη
+document.getElementById('popdensToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadPopDensLayer(); } else { removeLayer('popdens'); }
+});
+
+// Επιλογέας μεθόδου ταξινόμησης χωροπληθούς χάρτη
+document.getElementById('classificationMethod').addEventListener('change', () => {
+  const method = document.getElementById('classificationMethod').value;
+  const numClassesLabel = document.getElementById('numClassesLabel');
+  const numClassesSelect = document.getElementById('numClasses');
+  
+  // Απενεργοποίηση του επιλογέα πλήθους κλάσεων όταν χρησιμοποιούνται όρια του χρήστη
+  if (method === 'custom') {
+    numClassesSelect.disabled = true;
+    numClassesLabel.style.opacity = '0.5';
+  } else {
+    numClassesSelect.disabled = false;
+    numClassesLabel.style.opacity = '1';
+  }
+  
+  if (enabledLayers.popdens) applyPopDensClassification();
+});
+
+// Επιλογέας πλήθους κλάσεων χωροπληθούς χάρτη
+document.getElementById('numClasses').addEventListener('change', () => {
+  if (enabledLayers.popdens) applyPopDensClassification();
+});
+
+// Slider αδιαφάνειας χωροπληθούς χάρτη
+document.getElementById('popdensOpacity').addEventListener('input', (e) => {
+  document.getElementById('popdensOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.popdens.layerId)) {
+    map.setPaintProperty(layerDefinitions.popdens.layerId, 'fill-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου δασυμετρικού χάρτη
+document.getElementById('denscoverToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadDensCoverLayer(); } else { removeLayer('denscover'); }
+});
+
+// Επιλογέας μεθόδου ταξινόμησης δασυμετρικού χάρτη
+document.getElementById('denscoverClassificationMethod').addEventListener('change', () => {
+  const method = document.getElementById('denscoverClassificationMethod').value;
+  const numClassesLabel = document.getElementById('denscoverNumClassesLabel');
+  const numClassesSelect = document.getElementById('denscoverNumClasses');
+  
+  if (method === 'custom') {
+    numClassesSelect.disabled = true;
+    numClassesLabel.style.opacity = '0.5';
+  } else {
+    numClassesSelect.disabled = false;
+    numClassesLabel.style.opacity = '1';
+  }
+  
+  if (enabledLayers.denscover) applyDensCoverClassification();
+});
+
+// Επιλογέας πλήθους κλάσεων δασυμετρικού χάρτη
+document.getElementById('denscoverNumClasses').addEventListener('change', () => {
+  if (enabledLayers.denscover) applyDensCoverClassification();
+});
+
+// Slider αδιαφάνειας δασυμετρικού χάρτη
+document.getElementById('denscoverOpacity').addEventListener('input', (e) => {
+  document.getElementById('denscoverOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.denscover.layerId)) {
+    map.setPaintProperty(layerDefinitions.denscover.layerId, 'fill-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου αναλογικών συμβόλων
+document.getElementById('poipopToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadPoipopLayer(); } else { removeLayer('poipop'); }
+});
+
+// Slider ακτίνας αναλογικών συμβόλων
+document.getElementById('maxRadius').addEventListener('input', (e) => {
+  document.getElementById('maxRadiusLabel').textContent = e.target.value;
+  updatePoipopRadius();
+});
+
+// Slider αδιαφάνειας αναλογικών συμβόλων
+document.getElementById('poipopOpacity').addEventListener('input', (e) => {
+  document.getElementById('poipopOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.poipop.layerId)) {
+    map.setPaintProperty(layerDefinitions.poipop.layerId, 'circle-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου ισοπληθών καμπυλών
+document.getElementById('contoursToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadContoursLayer(); } else { removeLayer('contours'); }
+});
+
+// Slider αδιαφάνειας ισοπληθών καμπυλών
+document.getElementById('contoursOpacity').addEventListener('input', (e) => {
+  document.getElementById('contoursOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.contours.layerId)) {
+    map.setPaintProperty(layerDefinitions.contours.layerId, 'line-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου χάρτη κουκκίδων
+document.getElementById('dotsToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadDotsLayer(); } else { removeLayer('dots'); }
+});
+
+// Slider μεγέθους κουκκίδων
+document.getElementById('dotSize').addEventListener('input', (e) => {
+  document.getElementById('dotSizeLabel').textContent = e.target.value;
+  if (map.getLayer(layerDefinitions.dots.layerId)) {
+    map.setPaintProperty(layerDefinitions.dots.layerId, 'circle-radius', parseFloat(e.target.value));
+  }
+});
+
+// Slider αδιαφάνειας χάρτη κουκκίδων
+document.getElementById('dotsOpacity').addEventListener('input', (e) => {
+  document.getElementById('dotsOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.dots.layerId)) {
+    map.setPaintProperty(layerDefinitions.dots.layerId, 'circle-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Ενεργοποίηση/απενεργοποίηση επιπέδου ορίων
+document.getElementById('boundariesToggle').addEventListener('change', (e) => {
+  if (e.target.checked) { loadBoundariesLayer(); } else { removeLayer('boundaries'); }
+});
+
+// Slider αδιαφάνειας ορίων
+document.getElementById('boundariesOpacity').addEventListener('input', (e) => {
+  document.getElementById('boundariesOpacityLabel').textContent = e.target.value + '%';
+  if (map.getLayer(layerDefinitions.boundaries.layerId)) {
+    map.setPaintProperty(layerDefinitions.boundaries.layerId, 'line-opacity', parseInt(e.target.value,10)/100);
+  }
+});
+
+// Εναλλαγή υποβάθρου (basemap)
+document.getElementById('basemapSelect').addEventListener('change', (e) => {
+  const style = e.target.value;
+  const enabledSnapshot = {...enabledLayers};
+  map.setStyle(style);
+  
+  map.once('styledata', () => {
+    for (const key in enabledSnapshot) {
+      if (enabledSnapshot[key]) {
+        if (key === 'popdens') {
+          if (popdensData) { applyPopDensClassification(); } else { loadPopDensLayer(); }
+        } else if (key === 'denscover') {
+          if (denscoverData) { applyDensCoverClassification(); } else { loadDensCoverLayer(); }
+        } else if (key === 'poipop') { loadPoipopLayer();
+        } else if (key === 'contours') { loadContoursLayer();
+        } else if (key === 'dots') { loadDotsLayer();
+        } else if (key === 'boundaries') { loadBoundariesLayer(); }
+      }
+    }
+  });
+});
+
+// Αρχικοποίηση της ορατότητας των πλαισίων ελέγχου
+showHideControls();
+
+// Ενημέρωση (δυναμικά) του υπομνήματος σε κάθε μεταβολή στοιχείου ελέγχου
+const uiInputs = ['classificationMethod','numClasses','popdensOpacity','denscoverClassificationMethod','denscoverNumClasses','denscoverOpacity','maxRadius','poipopOpacity','contoursOpacity','dotSize','dotsOpacity','boundariesOpacity'];
+uiInputs.forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('input', () => { updateLegend(); });
+});
+
+// Ενημέρωση (δυναμικά) των στοιχείων ελέγχου και του υπομνήματος κατά την αλλαγή των πλαισίων επιλογής επιπέδων
+['popdensToggle','denscoverToggle','poipopToggle','contoursToggle','dotsToggle','boundariesToggle'].forEach(id => {
+  document.getElementById(id).addEventListener('change', () => {
+    showHideControls();
+    updateLegend();
+  });
+});
+
+// Συμβάν μεταφόρτωσης χάρτη (επί του παρόντος κενό, χωρίς να εμφανίζεται κάποια θεματική απεικόνιση κατά τη μεταφόρτωση της εφαρμογής)
+map.on('load', () => {});
+
+// Καταγραφή μηνύματος αρχικοποίησης
+console.log('Thessalia Cartography Viewer - Ready');
+console.log('Data files expected in "data/" folder');
+console.log(layerDefinitions);
+
+// ============================================================
+// ΤΕΛΟΣ ΚΩΔΙΚΑ JAVASCRIPT
+// ============================================================
+</script>
+
+<!-- ============================================================
+     ΣΥΝΟΠΤΙΚΟΣ ΟΔΗΓΟΣ ΑΝΑΦΟΡΑΣ
+     ============================================================
+     
+     📚 ΑΠΑΙΤΟΥΜΕΝΕΣ ΤΡΟΠΟΠΟΙΗΣΕΙΣ (🌍 = ΥΠΟΧΡΕΩΤΙΚΗ, 🗺️ = ΠΡΟΑΙΡΕΤΙΚΗ):
+     
+     1. ΡΥΘΜΙΣΕΙΣ ΧΑΡΤΗ (γραμμές ~340–345):
+        🌍 center - [μήκος, πλάτος] του κέντρου της περιοχής μελέτης
+        🌍 zoom - Αρχικό επίπεδο εστίασης (τυπικά 8–12 για περιφερειακή κλίμακα)
+     
+     2. ΡΥΘΜΙΣΗ ΔΕΔΟΜΕΝΩΝ (γραμμές ~369–410):
+        🌍 Όλες οι διαδρομές αρχείων (url) - Παραπέμπουν στα αρχεία GeoJSON σας
+        🌍 Όλες οι τιμές dataField - Αντιστοιχούν στα ονόματα πεδίων των αρχείων GeoJSON σας
+        🌍 maxValueApprox του poipop - Κατά προσέγγιση μέγιστος πληθυσμός
+     
+     3. ΧΡΩΜΑΤΙΚΟΙ ΣΥΝΔΥΑΣΜΟΙ: ΑΠΟΧΡΩΣΕΙΣ - ΕΝΤΑΣΕΙΣ (γραμμές ~426–506):
+        🗺️ colorSchemes - Απόχρωση και εντάσεις του χωροπληθούς χάρτη
+        🗺️ denscoverColorSchemes - Απόχρωση και εντάσεις του δασυμετρικού χάρτη
+        🗺️ customBreaks & customColors - Όρια και εντάσεις της ταξινόμησης του χρήστη
+        
+        ΣΗΜΑΝΤΙΚΟ - Τροποποίηση αποχρώσεων και εντάσεων:
+        - Οι αποχρώσεις και οι εντάσεις εφαρμόζονται αυτόματα ΤΟΣΟ στον χάρτη ΟΣΟ ΚΑΙ στο υπόμνημα
+        - Οι αποχρώσεις και οι εντάσεις τροποποιούνται στα αντικείμενα colorSchemes και denscoverColorSchemes (γραμμές ~448–478)
+        - Το υπόμνημα ενημερώνεται αυτόματα με τις νέες αποχρώσεις και εντάσεις ΜΟΝΟ ΓΙΑ ΤΟΝ ΧΩΡΟΠΛΗΘΗ ΚΑΙ ΤΟΝ ΔΑΣΥΜΕΤΡΙΚΟ ΧΑΡΤΗ
+        - Χρησιμοποιήστε δεκαεξαδική μορφή '#RRGGBB' (π.χ. '#ff0000' = κόκκινο)
+        
+        ΣΗΜΑΝΤΙΚΟ - Τροποποίηση των ορίων του χρήστη:
+        - Χωροπληθής χάρτης: τροποποιήστε τα customBreaks (γραμμή 491) και customColors (γραμμή 492)
+        - Δασυμετρικός χάρτης: τροποποιήστε τα denscoverCustomBreaks (γραμμή 505) και denscoverCustomColors (γραμμή 506)
+        - Κανόνας: Το πλήθος των εντάσεων ΠΡΕΠΕΙ να ισούται με το πλήθος των ορίων + 1 (δηλαδή με το συνολικό πλήθος κλάσεων)
+        - Παράδειγμα: 5 όρια = 6 εντάσεις (ένα για κάθε διάστημα)
+        - Το υπόμνημα ενημερώνεται αυτόματα με τα νέα όρια και εντάσεις
+     
+     4. ΤΙΤΛΟΣ ΥΠΟΜΝΗΜΑΤΟΣ (γραμμές ~1071–1084):
+        🗺️ Κείμενο κύριου τίτλου
+        🗺️ Πληροφορίες πηγής δεδομένων
+        🌍 Ονοματεπώνυμο
+        🌍 Αριθμός μητρώου
+     
+     5. ΟΝΟΜΑΣΙΕΣ ΕΠΙΠΕΔΩΝ (ενότητα στοιχείων ελέγχου HTML):
+        🗺️ Γραμμές ~172–267 - Ονομασίες επιπέδων στο αριστερό πλαίσιο ελέγχου
+        - Τροποποιήστε το κείμενο εντός των ετικετών <strong>
+        - Παράδειγμα: αντικαταστήστε το «Population Density (Choropleth Map)» με την ονομασία της επιλογής σας
+        - Πρόκειται για τις ονομασίες που βλέπει ο χρήστης κατά την επιλογή επιπέδων
+     
+     6. ΤΙΤΛΟΙ ΥΠΟΜΝΗΜΑΤΟΣ (στη συνάρτηση JavaScript updateLegend):
+        🗺️ Τίτλος υπομνήματος χωροπληθούς χάρτη (γραμμή 1092)
+        🗺️ Τίτλος υπομνήματος δασυμετρικού χάρτη (γραμμή 1109)
+        🗺️ Τίτλος υπομνήματος αναλογικών συμβόλων (γραμμή 1163)
+        🗺️ Τίτλος υπομνήματος ισοπληθών καμπυλών (γραμμή 1197)
+        🗺️ Τίτλος υπομνήματος χάρτη κουκκίδων (γραμμή 1208)
+        - Οι τίτλοι εμφανίζονται στο υπόμνημα όταν τα αντίστοιχα επίπεδα είναι ενεργά
+        - Τροποποιήστε το κείμενο εντός των εισαγωγικών στις γραμμές html +=
+     
+     7. ΑΠΟΧΡΩΣΕΙΣ ΘΕΜΑΤΙΚΩΝ ΑΠΕΙΚΟΝΙΣΕΩΝ:
+        🌍 Απόχρωση αναλογικών συμβόλων (γραμμή 903) - 'rgba(255,0,0,0.25)'
+        🌍 Απόχρωση ισοπληθών καμπυλών (γραμμή 953) - '#8B0000'
+        🌍 Απόχρωση κουκκίδων (γραμμή 998) - '#ff0000' (κόκκινο)
+        🌍 Απόχρωση ορίων (γραμμή 1030) - '#bbbbbb'
+        
+        ΣΗΜΕΙΩΣΗ: Οι κύκλοι του υπομνήματος (γραμμές ~1171–1184) εμφανίζουν μόνο κόκκινο περίγραμμα
+        χωρίς πλήρωση (fill="none" stroke="red"), για καλύτερη αναγνωσιμότητα
+     
+     ============================================================
+     
+     📖 ΚΑΤΑΝΟΗΣΗ ΤΗΣ ΕΦΑΡΜΟΓΗΣ:
+     
+     Τύποι επιπέδων:
+     
+     1. **Χωροπληθής χάρτης** (πυκνότητα πληθυσμού)
+        - Απεικονίζει την πυκνότητα ανά διοικητική ενότητα
+        - Βασίζεται σε ταξινόμηση (ίσα διαστήματα, ποσοστημόρια, Jenks, όρια προσαρμοσμένα από τον χρήστη)
+        - Κατάλληλος για: σύγκριση μεταξύ Δήμων
+     
+     2. **Δασυμετρικός χάρτης** (πληθυσμός ανά κατηγορία κάλυψης γης)
+        - Βελτιώνει την εκτίμηση της πυκνότητας αξιοποιώντας δεδομένα κάλυψης γης
+        - Ακριβέστερη χωρική απόδοση σε σχέση με τον χωροπληθή χάρτη
+        - Κατάλληλος για: ανάλυση των προτύπων χωρικής κατανομής του πληθυσμού
+     
+     3. **Αναλογικά σύμβολα** (π.χ. κύκλοι)
+        - Μέγεθος κύκλου = συνολικός πληθυσμός
+        - Εφαρμόζεται κλιμάκωση Flannery (εκθέτης 0.57)
+        - Οι χωρικές οντότητες ταξινομούνται με βάση την τιμή του πληθυσμού: οι μεγαλύτερες σχεδιάζονται πρώτες (πίσω), οι μικρότερες τελευταίες (μπροστά)
+        - Έτσι οι μικρότεροι κύκλοι παραμένουν ορατοί όταν επικαλύπτονται με μεγαλύτερους
+        - Κατάλληλα για: απεικόνιση απόλυτων μεγεθών
+     
+     4. **Ισοπληθείς καμπύλες** (contours)
+        - Γραμμές που ενώνουν σημεία με ίσες τιμές ως προς το δυναμικό του πληθυσμού
+        - Αναδεικνύουν ζώνες επιρροής
+        - Κατάλληλες για: εντοπισμό πληθυσμιακών κέντρων
+     
+     5. **Χάρτης κουκκίδων**
+        - Κάθε κουκκίδα = X κάτοικοι (π.χ. 500)
+        - Το οπτικό πρότυπο αποδίδει τη συγκέντρωση
+        - Κατάλληλος για: γενικά πρότυπα κατανομής
+     
+     6. **Όρια Δήμων**
+        - Διοικητικά όρια
+        - Παρέχουν γεωγραφικό πλαίσιο αναφοράς
+        - Κατάλληλα για: αναφορά και προσανατολισμό
+     
+     Μέθοδοι ταξινόμησης:
+     
+     - **Ίσα διαστήματα**: Διαιρεί το εύρος σε ισομήκη διαστήματα
+       - Χρήση όταν: η κατανομή είναι κατά προσέγγιση ομοιόμορφη
+       - Παράδειγμα: 0–20, 20–40, 40–60, 60–80, 80–100
+     
+     - **Ποσοστημόρια**: Ίσο πλήθος οντοτήτων ανά κλάση
+       - Χρήση όταν: ενδιαφέρει η σύγκριση σχετικών θέσεων (κατάταξης)
+       - Παράδειγμα: κάθε κλάση περιλαμβάνει το 20% των Δήμων
+     
+     - **Φυσικά όρια (Jenks)**: Μεγιστοποιεί τις διαφορές μεταξύ κλάσεων
+       - Χρήση όταν: τα δεδομένα παρουσιάζουν φυσικές ομαδοποιήσεις
+       - Παράδειγμα: εντοπίζει αυτόματα «κενά» στην κατανομή των τιμών
+     
+     - **Όρια προσαρμοσμένα από τον χρήστη**: 
+       - Χρήση όταν: υπάρχει γνώση του πεδίου εφαρμογής και της κατανομής των δεδομένων και των ακραίων τιμών
+       - Παράδειγμα: όρια σε κρίσιμα κατώφλια
+     
+     ============================================================
+     
+     🔗 ΧΡΗΣΙΜΕΣ ΠΗΓΕΣ:
+     
+     - MapLibre GL: https://maplibre.org/maplibre-gl-js/docs/
+     - Προδιαγραφή GeoJSON: https://geojson.org/
+     - Έλεγχος εγκυρότητας GeoJSON: https://geojson.io/
+     - Εύρεση συντεταγμένων: https://www.google.com/maps (δεξί κλικ σε οποιαδήποτε θέση)
+     - Επιλογή αποχρώσεων/εντάσεων: https://htmlcolorcodes.com/
+     - ColorBrewer (χαρτογραφικά χρωματικά σχήματα): https://colorbrewer2.org/
+     - Άρθρο του Flannery για την κλιμάκωση: https://doi.org/10.1080/00087041.1971.10471835
+     
+     ============================================================
+     
+     💡 ΠΡΑΚΤΙΚΕΣ ΣΥΣΤΑΣΕΙΣ:
+     
+     1. Εργάζεστε πάντοτε σε αντίγραφο των αρχικών αρχείων που κατεβάσατε από το Helios
+     2. Ελέγξτε όλα τα αρχεία GeoJSON στο https://geojson.io/ πριν από τη χρήση τους
+     3. Χρησιμοποιείτε περιγραφικά και συνεπή ονόματα πεδίων
+     4. Ξεκινήστε με ένα επίπεδο, επιβεβαιώστε τη λειτουργία του και έπειτα προσθέστε τα υπόλοιπα
+     5. Χρησιμοποιήστε την κονσόλα του φυλλομετρητή (F12) για τον εντοπισμό σφαλμάτων
+     6. Διατηρείτε τα αρχεία GeoJSON κάτω από 5 MB για ικανοποιητική απόδοση
+     7. Επιλέξτε μέθοδο ταξινόμησης κατάλληλη για την κατανομή των δεδομένων σας
+     8. Ελέγξτε το αποτέλεσμα τόσο με φωτεινό (Light) όσο και με σκοτεινό (Dark) υπόβαθρο
+     9. Λάβετε υπόψη τις διαταραχές χρωματικής όρασης κατά την επιλογή αποχρώσεων και εντάσεων
+     10. Τεκμηριώστε τις πηγές δεδομένων και τις μεθόδους
+     
+     ============================================================
+     
+     🎨 ΠΑΡΑΔΕΙΓΜΑΤΑ ΠΡΟΣΑΡΜΟΓΗΣ:
+     
+     🔢 ΤΡΟΠΟΠΟΙΗΣΗ ΧΡΩΜΑΤΩΝ:
+     
+     Χωροπληθής χάρτης:
+     1. Εντοπίστε το αντικείμενο colorSchemes (γραμμές 448–454)
+     2. Τροποποιήστε τους δεκαεξαδικούς κωδικούς (π.χ. '#ffcccc' σε '#ccffcc')
+     3. Αποθηκεύστε το αρχείο και ανανεώστε τη σελίδα
+     4. Το υπόμνημα εμφανίζει αυτόματα τα νέα χρώματα
+     
+     Δασυμετρικός χάρτης:
+     1. Εντοπίστε το αντικείμενο denscoverColorSchemes (γραμμές 472–478)
+     2. Τροποποιήστε τους δεκαεξαδικούς κωδικούς
+     3. Αποθηκεύστε και ανανεώστε
+     4. Το υπόμνημα ενημερώνεται αυτόματα
+     
+     Απόχρωση και εντάσεις ταξινόμησης του χρήστη:
+     1. Εντοπίστε το customColors (γραμμή 492) ή το denscoverCustomColors (γραμμή 506)
+     2. Τροποποιήστε τους δεκαεξαδικούς κωδικούς: ['#color1', '#color2', '#color3', ...]
+     3. Υπενθύμιση: πλήθος εντάσεων = πλήθος ορίων + 1
+     4. Αποθηκεύστε και ανανεώστε
+     
+     🔢 ΤΡΟΠΟΠΟΙΗΣΗ ΤΩΝ ΟΡΙΩΝ ΤΟΥ ΧΡΗΣΤΗ:
+     
+     Χωροπληθής χάρτης:
+     1. Εντοπίστε το customBreaks (γραμμή 491)
+     2. Τροποποιήστε τις τιμές: [30, 75, 150, 300, 600]
+     3. Εντοπίστε το customColors (γραμμή 492)
+     4. Βεβαιωθείτε ότι υπάρχει ένα χρώμα περισσότερο από το πλήθος των ορίων
+     5. Αποθηκεύστε και ανανεώστε
+     6. Επιλέξτε «Custom intervals» ή κάποιον ελληνικό όρο π.χ. «Όρια προσαρμ. από τον χρήστη» στο αναπτυσσόμενο μενού για να δείτε τις αλλαγές
+     
+     Δασυμετρικός χάρτης:
+     1. Εντοπίστε το denscoverCustomBreaks (γραμμή 505)
+     2. Τροποποιήστε τις τιμές: [500, 1500, 3500, 6000, 8500]
+     3. Εντοπίστε το denscoverCustomColors (γραμμή 506)
+     4. Βεβαιωθείτε ότι υπάρχει ένα χρώμα περισσότερο από το πλήθος των ορίων
+     5. Αποθηκεύστε και ανανεώστε
+     6. Επιλέξτε «Custom intervals» στο αναπτυσσόμενο μενού για να δείτε τις αλλαγές
+     
+     📛 ΤΡΟΠΟΠΟΙΗΣΗ ΟΝΟΜΑΣΙΩΝ ΕΠΙΠΕΔΩΝ:
+     
+     Στο πλαίσιο ελέγχου (όπου ο χρήστης επιλέγει επίπεδα):
+     1. Εντοπίστε την ενότητα HTML στις γραμμές ~172–267
+     2. Εντοπίστε το <strong>Layer Name</strong> κάθε επιπέδου
+     3. Τροποποιήστε το κείμενο εντός των ετικετών <strong>
+     4. Παράδειγμα: <strong>Population Density (Choropleth Map)</strong>
+        γίνεται: <strong>Η ονομασία μου</strong>
+     5. Αποθηκεύστε και ανανεώστε
+     
+     Στο υπόμνημα (τίτλοι που εμφανίζονται όταν το επίπεδο είναι ενεργό):
+     1. Εντοπίστε τη συνάρτηση updateLegend() (ξεκινά στη γραμμή 1066)
+     2. Εντοπίστε τις γραμμές html += `<div class="legend-title">...</div>`
+     3. Τροποποιήστε το κείμενο εντός των εισαγωγικών
+     4. Παραδείγματα:
+        - Γραμμή 1092: «Choropleth map (people / km²)»
+        - Γραμμή 1109: «Dasymmetric map (people / km² by land cover zone)»
+        - Γραμμή 1163: «Population (indicative values)»
+        - Γραμμή 1197: «Population dynamic (2M & 4M)»
+        - Γραμμή 1208: «Population density»
+     5. Αποθηκεύστε και ανανεώστε
+     
+     ⚠️ ΣΗΜΑΝΤΙΚΟΙ ΚΑΝΟΝΕΣ:
+     
+     1. Πίνακες αποχρώσεων:
+        - Απαιτούνται αγκύλες: ['#color1', '#color2']
+        - Κάθε χρώμα περικλείεται σε εισαγωγικά: '#ff0000'
+        - Οι εντάσεις διαχωρίζονται με κόμμα
+        - Στην ταξινόμηση του χρήστη: πλήθος εντάσεων = πλήθος ορίων + 1
+     
+     2. Πίνακες ορίων:
+        - Οι τιμές πρέπει να είναι σε αύξουσα σειρά: [10, 50, 100, 500]
+        - Απαιτούνται αγκύλες: [value1, value2, value3]
+        - Οι αριθμοί δεν περικλείονται σε εισαγωγικά
+        - Οι τιμές διαχωρίζονται με κόμμα
+     
+     3. Έλεγχος αλλαγών:
+        - Αποθηκεύετε πάντοτε το αρχείο πριν από την ανανέωση της σελίδας
+        - Ανανέωση με F5 ή Ctrl+R
+        - Πλήρης ανανέωση με Ctrl+Shift+R (εκκαθάριση προσωρινής μνήμης)
+        - Ελέγξτε την κονσόλα του φυλλομετρητή (F12) για μηνύματα σφάλματος
+     
+     ============================================================
+     
+     🎨 ΙΔΕΕΣ ΠΡΟΣΑΡΜΟΓΗΣ:
+     
+     Χρωματικά μοτίβα:
+     - Διαβαθμισμένα (sequential): φωτεινό → σκούρο (μία απόχρωση, αυξανόμενη ένταση)
+     - Ποιοτικά (qualitative): διακριτά χρώματα (για κατηγορίες, όχι για ποσότητες)
+     
+     Βέλτιστες πρακτικές:
+     - Χρησιμοποιήστε το ColorBrewer για χαρτογραφικά τεκμηριωμένα χρωματικά μοτίβα
+     - Εξασφαλίστε επαρκή αντίθεση με το/τα υπόβαθρο/α
+     - Περιορίστε τις κλάσεις σε 5–7 για λόγους αναγνωσιμότητας του διαδικτυακού χάρτη
+     - Αντιστοιχίστε σκουρότερα χρώματα σε υψηλότερες τιμές (διαισθητική ανάγνωση)
+     
+     Προχωρημένες τροποποιήσεις:
+     - Προσθήκη αναδυόμενου παραθύρου (popup) με τα δεδομένα του Δήμου κατά το κλικ ή το hover πάνω από κάποιον Δήμο ή σχήμα (π.χ. κύκλο)
+     - Υλοποίηση λειτουργίας αναζήτησης συγκεκριμένων περιοχών
+     - Προσθήκη λειτουργίας εξαγωγής δεδομένων
+     - Υλοποίηση προβολής σύγκρισης (παράλληλοι χάρτες)
+     
+     ============================================================
+-->
+</body>
+</html>
+
